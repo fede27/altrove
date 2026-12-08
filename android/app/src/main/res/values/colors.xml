@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plum night, the app's background (reference: --bg #0d0a14). -->
+    <color name="altrove_night">#FF0D0A14</color>
+</resources>

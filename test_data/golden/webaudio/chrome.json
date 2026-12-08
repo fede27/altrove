@@ -1,0 +1,46 @@
+{
+ "chrome": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+ "version": "Chrome/158.0.8127.108",
+ "sampleRate": 48000,
+ "cases": {
+  "osc_saw_220": {
+   "frames": 12000
+  },
+  "osc_triangle_sweep": {
+   "frames": 28800
+  },
+  "bell_fm": {
+   "frames": 24000
+  },
+  "playterm_filter_envelope": {
+   "frames": 48000
+  },
+  "vibrato_detune_lfo": {
+   "frames": 28800
+  },
+  "noise_bandpass_lfo_highpass_shelf": {
+   "frames": 24000
+  },
+  "panners_mono_and_stereo": {
+   "frames": 14400
+  },
+  "buffer_rate_detune_loop": {
+   "frames": 19200
+  },
+  "tape_delay_wow_shaper": {
+   "frames": 28800
+  },
+  "echo_feedback": {
+   "frames": 96000
+  },
+  "compressor_master": {
+   "frames": 144000
+  },
+  "convolver_reference_impulse": {
+   "frames": 72000
+  },
+  "set_target_chain": {
+   "frames": 48000
+  }
+ }
+}

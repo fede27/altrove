@@ -1,0 +1,127 @@
+{
+  "note": "Web Audio test graphs rendered by Chrome (render-chrome.mjs) and by the native engine (test_chrome_golden.cpp). Edge targets 'node.param' connect to an AudioParam.",
+  "sampleRate": 48000,
+  "cases": [
+    {
+      "name": "osc_saw_220", "duration": 0.25, "tol": 2e-4,
+      "nodes": [{"id": "o", "type": "osc", "wave": "sawtooth", "frequency": 220, "start": 0.01, "stop": 0.2}],
+      "edges": [["o", "dest"]]
+    },
+    {
+      "name": "osc_triangle_sweep", "duration": 0.6, "tol": 5e-4,
+      "nodes": [{"id": "o", "type": "osc", "wave": "triangle", "frequency": 110, "start": 0,
+                 "auto": {"frequency": [["set", 110, 0], ["exp", 3520, 0.5]]}}],
+      "edges": [["o", "dest"]]
+    },
+    {
+      "name": "bell_fm", "duration": 0.5, "tol": 1e-3,
+      "nodes": [
+        {"id": "car", "type": "osc", "wave": "sine", "frequency": 880, "start": 0, "stop": 0.5},
+        {"id": "mod", "type": "osc", "wave": "sine", "frequency": 3080, "start": 0, "stop": 0.5},
+        {"id": "mg", "type": "gain", "gain": 0, "auto": {"gain": [["set", 1936, 0], ["exp", 26.4, 0.4]]}},
+        {"id": "bg", "type": "gain", "gain": 0, "auto": {"gain": [["set", 0, 0], ["lin", 0.3, 0.01], ["exp", 0.0001, 0.45]]}}
+      ],
+      "edges": [["mod", "mg"], ["mg", "car.frequency"], ["car", "bg"], ["bg", "dest"]]
+    },
+    {
+      "name": "playterm_filter_envelope", "duration": 1.0, "tol": 5e-4,
+      "nodes": [
+        {"id": "o1", "type": "osc", "wave": "sawtooth", "frequency": 110, "detune": -9, "start": 0.02, "stop": 1},
+        {"id": "o2", "type": "osc", "wave": "sawtooth", "frequency": 110, "detune": 9, "start": 0.02, "stop": 1},
+        {"id": "lp", "type": "biquad", "filter": "lowpass", "frequency": 88, "Q": 2,
+         "auto": {"frequency": [["set", 88, 0.02], ["lin", 495, 0.3], ["target", 242, 0.3, 0.15]]}},
+        {"id": "e", "type": "gain", "gain": 0,
+         "auto": {"gain": [["set", 0, 0.02], ["lin", 0.3, 0.2], ["set", 0.3, 0.5], ["target", 0, 0.5, 0.16]]}}
+      ],
+      "edges": [["o1", "lp"], ["o2", "lp"], ["lp", "e"], ["e", "dest"]]
+    },
+    {
+      "name": "vibrato_detune_lfo", "duration": 0.6, "tol": 5e-4,
+      "nodes": [
+        {"id": "o", "type": "osc", "wave": "sawtooth", "frequency": 220, "start": 0},
+        {"id": "vib", "type": "osc", "wave": "sine", "frequency": 5.2, "start": 0},
+        {"id": "vg", "type": "gain", "gain": 0, "auto": {"gain": [["set", 0, 0], ["lin", 15, 0.4]]}},
+        {"id": "lp", "type": "biquad", "filter": "lowpass", "frequency": 1500, "Q": 0.4},
+        {"id": "g", "type": "gain", "gain": 0.4}
+      ],
+      "edges": [["vib", "vg"], ["vg", "o.detune"], ["o", "lp"], ["lp", "g"], ["g", "dest"]]
+    },
+    {
+      "name": "noise_bandpass_lfo_highpass_shelf", "duration": 0.5, "tol": 5e-4,
+      "nodes": [
+        {"id": "s", "type": "buffer", "buffer": {"kind": "noise", "channels": 2, "seconds": 1, "seed": 5}, "loop": true, "playbackRate": 0.5, "start": 0, "offset": 0.3},
+        {"id": "bp", "type": "biquad", "filter": "bandpass", "frequency": 500, "Q": 1.3},
+        {"id": "l", "type": "osc", "wave": "sine", "frequency": 6, "start": 0},
+        {"id": "lg", "type": "gain", "gain": 320},
+        {"id": "hp", "type": "biquad", "filter": "highpass", "frequency": 200},
+        {"id": "ls", "type": "biquad", "filter": "lowshelf", "frequency": 220, "gain": 3}
+      ],
+      "edges": [["l", "lg"], ["lg", "bp.frequency"], ["s", "bp"], ["bp", "hp"], ["hp", "ls"], ["ls", "dest"]]
+    },
+    {
+      "name": "panners_mono_and_stereo", "duration": 0.3, "tol": 2e-4,
+      "nodes": [
+        {"id": "o", "type": "osc", "wave": "sine", "frequency": 330, "start": 0},
+        {"id": "p1", "type": "panner", "pan": -0.6, "auto": {"pan": [["set", -0.6, 0], ["lin", 0.8, 0.25]]}},
+        {"id": "s", "type": "buffer", "buffer": {"kind": "noise", "channels": 2, "seconds": 0.5, "seed": 9}, "start": 0},
+        {"id": "g", "type": "gain", "gain": 0.3},
+        {"id": "p2", "type": "panner", "pan": 0.45}
+      ],
+      "edges": [["o", "p1"], ["p1", "dest"], ["s", "g"], ["g", "p2"], ["p2", "dest"]]
+    },
+    {
+      "name": "buffer_rate_detune_loop", "duration": 0.4, "tol": 2e-4,
+      "nodes": [
+        {"id": "s", "type": "buffer", "buffer": {"kind": "noise", "channels": 1, "seconds": 0.05, "seed": 2, "sampleRate": 32000}, "loop": true, "playbackRate": 0.73, "detune": 37, "start": 0.013, "offset": 0.011, "stop": 0.35}
+      ],
+      "edges": [["s", "dest"]]
+    },
+    {
+      "name": "tape_delay_wow_shaper", "duration": 0.6, "tol": 5e-4,
+      "nodes": [
+        {"id": "o", "type": "osc", "wave": "triangle", "frequency": 440, "start": 0},
+        {"id": "d", "type": "delay", "max": 0.2, "delayTime": 0.03},
+        {"id": "w", "type": "osc", "wave": "sine", "frequency": 3.7, "start": 0},
+        {"id": "wg", "type": "gain", "gain": 0.002},
+        {"id": "sh", "type": "shaper", "curve": {"kind": "tanh", "k": 3.5, "n": 1024}}
+      ],
+      "edges": [["w", "wg"], ["wg", "d.delayTime"], ["o", "d"], ["d", "sh"], ["sh", "dest"]]
+    },
+    {
+      "name": "echo_feedback", "duration": 2.0, "tol": 5e-4,
+      "nodes": [
+        {"id": "s", "type": "buffer", "buffer": {"kind": "noise", "channels": 1, "seconds": 0.05, "seed": 4}, "start": 0},
+        {"id": "d", "type": "delay", "max": 4, "delayTime": 0.37},
+        {"id": "lp", "type": "biquad", "filter": "lowpass", "frequency": 2200},
+        {"id": "fb", "type": "gain", "gain": 0.55}
+      ],
+      "edges": [["s", "d"], ["d", "lp"], ["lp", "fb"], ["fb", "d"], ["lp", "dest"]]
+    },
+    {
+      "name": "compressor_master", "duration": 3.0, "tol": 2e-3,
+      "nodes": [
+        {"id": "o", "type": "osc", "wave": "sine", "frequency": 200, "start": 0},
+        {"id": "g", "type": "gain", "gain": 0.05, "auto": {"gain": [["set", 0.05, 0], ["set", 1.2, 0.8], ["set", 0.3, 1.6], ["set", 0.02, 2.2]]}},
+        {"id": "k", "type": "comp", "threshold": -20, "ratio": 3, "attack": 0.05, "release": 0.8}
+      ],
+      "edges": [["o", "g"], ["g", "k"], ["k", "dest"]]
+    },
+    {
+      "name": "convolver_reference_impulse", "duration": 1.5, "tol": 1e-3,
+      "nodes": [
+        {"id": "s", "type": "buffer", "buffer": {"kind": "noise", "channels": 2, "seconds": 0.08, "seed": 6}, "start": 0.02},
+        {"id": "c", "type": "conv", "buffer": {"kind": "impulse", "seconds": 1.2, "seed": 3}}
+      ],
+      "edges": [["s", "c"], ["c", "dest"]]
+    },
+    {
+      "name": "set_target_chain", "duration": 1.0, "tol": 2e-4,
+      "nodes": [
+        {"id": "o", "type": "osc", "wave": "sine", "frequency": 523.25, "start": 0},
+        {"id": "g", "type": "gain", "gain": 0.2,
+         "auto": {"gain": [["target", 0.9, 0.05, 0.3], ["target", 0.1, 0.4, 0.08], ["cancel", 0.6], ["target", 0.5, 0.6, 0.2]]}}
+      ],
+      "edges": [["o", "g"], ["g", "dest"]]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "altrove-reference-tools",
+  "private": true,
+  "type": "module",
+  "description": "Runs the reference web app headless to produce golden data (see docs/ARCHITECTURE.md §12.1).",
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}
