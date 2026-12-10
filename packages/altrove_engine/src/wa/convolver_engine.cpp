@@ -66,10 +66,16 @@ void PartitionedConvolver::runStage(Stage& s) {
   s.fdlPos = (s.fdlPos + s.parts - 1) % s.parts;
   s.fft->forward(s.time.data(), &s.fdl[static_cast<size_t>(s.fdlPos) * bins]);
   std::fill(s.acc.begin(), s.acc.end(), std::complex<float>(0, 0));
+  float* acc = reinterpret_cast<float*>(s.acc.data());
   for (int p = 0; p < s.parts; ++p) {
-    const std::complex<float>* X = &s.fdl[static_cast<size_t>((s.fdlPos + p) % s.parts) * bins];
-    const std::complex<float>* H = &s.H[static_cast<size_t>(p) * bins];
-    for (int k = 0; k < bins; ++k) s.acc[k] += X[k] * H[k];
+    const float* X = reinterpret_cast<const float*>(&s.fdl[static_cast<size_t>((s.fdlPos + p) % s.parts) * bins]);
+    const float* H = reinterpret_cast<const float*>(&s.H[static_cast<size_t>(p) * bins]);
+    // Explicit complex multiply-accumulate (vectorisable; no __mulsc3).
+    for (int k = 0; k < 2 * bins; k += 2) {
+      const float xr = X[k], xi = X[k + 1], hr = H[k], hi = H[k + 1];
+      acc[k] += xr * hr - xi * hi;
+      acc[k + 1] += xr * hi + xi * hr;
+    }
   }
   s.fft->inverse(s.acc.data(), s.time.data());
   // Valid outputs are the last B samples; they belong to absolute frames blockStart + offset + i.

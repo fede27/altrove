@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <optional>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -78,6 +79,9 @@ struct Result { double maxAbs = 0, refRms = 0, errRms = 0; };
 Result runCase(const json::Value& cs, double sr, const std::vector<float>& chrome, std::vector<std::shared_ptr<AudioBuffer>>& keep) {
   Context c(sr);
   std::map<std::string, Node*> N;
+  // "voice": the graph is built as one voice of the world (VoiceScope), like a player function.
+  std::optional<Context::VoiceScope> voice;
+  if (const auto* v = cs.find("voice"); v && v->b) voice.emplace(c);
   for (const auto& n : cs["nodes"].arr) {
     const std::string type = n["type"].str;
     Node* node = nullptr;
@@ -115,7 +119,7 @@ Result runCase(const json::Value& cs, double sr, const std::vector<float>& chrom
       const double k = n["curve"]["k"].num;
       auto curve = std::make_shared<std::vector<float>>(len);
       for (int i = 0; i < len; ++i) { const double x = static_cast<double>(i) / (len - 1) * 2 - 1; (*curve)[i] = static_cast<float>(std::tanh(k * x) / k); }
-      w.setCurve(curve);
+      w.setCurve(*curve);
       node = &w;
     } else if (type == "conv") {
       auto& cv = c.convolver();
@@ -163,6 +167,7 @@ Result runCase(const json::Value& cs, double sr, const std::vector<float>& chrom
     }
     if (const auto* sp = n.find("stop")) static_cast<ScheduledSource*>(node)->stop(sp->num);
   }
+  voice.reset();
 
   const size_t frames = chrome.size() / 2;
   std::vector<float> L, R;

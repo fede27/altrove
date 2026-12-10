@@ -28,16 +28,76 @@ void Node::link(Node* n, AudioParam* p) {
   if (nOuts == kMaxOuts) { if (ctx) ctx->noteDroppedEdge(); return; }
   outs[nOuts++] = {n, p};
   if (p) p->addInput();
+  if (n) ++n->nIn;
   if (ctx) ctx->noteEdge(this, n, p);
+}
+
+// audio_utilities::TimeToSampleFrame: rounds at 1024x the rate first, so that k / Fs * Fs gives k back.
+int64_t timeToSampleFrame(double time, double sampleRate, Rounding mode) {
+  constexpr double kOversample = 1024;
+  double frame = std::round(std::max(0.0, time) * sampleRate * kOversample) / kOversample;
+  frame = mode == Rounding::Nearest ? std::round(frame) : mode == Rounding::Down ? std::floor(frame) : std::ceil(frame);
+  return static_cast<int64_t>(frame);
 }
 
 void ScheduledSource::start(double when) {
   startTime = when;
-  startFrame = static_cast<int64_t>(std::ceil(when * ctx->sampleRate()));
+  startFrame = timeToSampleFrame(when, ctx->sampleRate(), Rounding::Up);
 }
 
 void ScheduledSource::stop(double when) {
-  stopFrame = static_cast<int64_t>(std::ceil(when * ctx->sampleRate()));
+  stopFrame = timeToSampleFrame(when, ctx->sampleRate(), Rounding::Up);
+}
+
+// --- Culling: skipped nodes keep their automation and phase running -------------------
+void Node::skip(Context&) { in.clear(); }
+
+void GainNode::skip(Context& c) {
+  float v;
+  gain.process(c.currentFrame(), c.scratch(0), v);
+  in.clear();
+}
+
+void BiquadNode::skip(Context& c) {
+  float v;
+  const int64_t f0 = c.currentFrame();
+  frequency.process(f0, c.scratch(0), v);
+  Q.process(f0, c.scratch(0), v);
+  gain.process(f0, c.scratch(0), v);
+  detune.process(f0, c.scratch(0), v);
+  resetState();  // the filter restarts from rest when its output is needed again
+  in.clear();
+}
+
+void StereoPannerNode::skip(Context& c) {
+  float v;
+  pan.process(c.currentFrame(), c.scratch(0), v);
+  in.clear();
+}
+
+void OscillatorNode::skip(Context& c) {
+  const int64_t f0 = c.currentFrame();
+  float fc, dc;
+  const float* fv = frequency.process(f0, c.scratch(0), fc);
+  const float* dv = detune.process(f0, c.scratch(1), dc);
+  if (f0 + kQ <= startFrame || f0 >= stopFrame) return;
+  started_ = true;
+  const float f = (fv ? fv[0] : fc) * std::exp2((dv ? dv[0] : dc) / 1200);
+  const unsigned size = wave_->size();
+  index_ += static_cast<double>(kQ) * f * wave_->rateScale();
+  index_ -= std::floor(index_ / size) * size;
+}
+
+void BufferSourceNode::skip(Context& c) {
+  const int64_t f0 = c.currentFrame();
+  float pr, dt;
+  playbackRate.process(f0, c.scratch(0), pr);
+  detune.process(f0, c.scratch(1), dt);
+  if (!buffer || finished_ || f0 + kQ <= startFrame || f0 >= stopFrame) return;
+  if (!started_) { started_ = true; index_ = offsetIndex_; }
+  index_ += kQ * (buffer->sampleRate / c.sampleRate() * pr * std::pow(2.0, static_cast<double>(dt / 1200)));
+  if (loop && index_ >= buffer->length) index_ = std::fmod(index_, static_cast<double>(buffer->length));
+  else if (!loop && index_ >= buffer->length) finished_ = true;
 }
 
 // --- Gain -------------------------------------------------------------------------------
@@ -125,9 +185,14 @@ void BiquadNode::process(Context& c, Bus& out) {
   const float* gv = gain.process(f0, c.scratch(2), gc);
   const float* dv = detune.process(f0, c.scratch(3), dc);
 
+  // Chromium runs one kernel per channel of the input's channel count (declOut: enabled
+  // connections, silent ones included) and re-initialises all kernels when that count changes,
+  // as AudioBasicProcessorHandler does (e.g. when the stereo voices feeding a bus have finished).
+  if (lastDecl_ && declOut != lastDecl_) resetState();
+  lastDecl_ = declOut;
   if (in.silent && !ringing_) { out.clear(); return; }
-  const int ch = in.silent ? lastCh_ : in.ch;
-  if (!in.silent && in.ch == 2 && lastCh_ == 1) { x1_[1] = x2_[1] = y1_[1] = y2_[1] = 0; }
+  const int ch = std::max(declOut, in.silent ? 1 : in.ch);
+  if (!in.silent && in.ch == 1 && ch == 2) std::memcpy(in.d[1], in.d[0], sizeof(float) * kQ);
   lastCh_ = ch;
   out.ch = ch;
   out.silent = false;
@@ -228,7 +293,7 @@ void OscillatorNode::process(Context& c, Bus& out) {
   const float* fv = frequency.process(f0, c.scratch(0), fc);
   const float* dv = detune.process(f0, c.scratch(1), dc);
   if (f0 + kQ <= startFrame || f0 >= stopFrame) { out.clear(); return; }
-  const int k0 = static_cast<int>(std::max<int64_t>(0, startFrame - f0));
+  int k0 = static_cast<int>(std::max<int64_t>(0, startFrame - f0));
   const int k1 = static_cast<int>(std::min<int64_t>(kQ, stopFrame - f0));
   out.zero(1);
   float* y = out.d[0];
@@ -236,55 +301,137 @@ void OscillatorNode::process(Context& c, Bus& out) {
   const double invSize = 1.0 / size;
   const float rs = wave_->rateScale(), nyq = static_cast<float>(0.5 * c.sampleRate());
   double vri = index_;
+  // Chromium (OscillatorHandler::Process): in the quantum where the oscillator starts, the
+  // sample-accurate phase increments are read from index 0 of the quantum, not from the start
+  // frame, so a modulation arrives shifted by the start offset. `incShift` reproduces that.
+  bool starting = false;
   if (!started_) {
-    // Sub-sample start: advance the phase by the fraction between the start time and frame k0.
-    const float f = clampFreq((fv ? fv[k0] : fc) * std::exp2((dv ? dv[k0] : dc) / 1200), nyq);
-    const double frac = static_cast<double>(f0 + k0) - startTime * c.sampleRate();
-    vri = std::max(0.0, frac) * f * rs;
-    vri -= std::floor(vri * invSize) * size;
     started_ = true;
+    starting = true;
+    // Only a k-rate frequency advances the phase at a sub-sample start ("frequency" is 0 otherwise).
+    const float f = (fv || dv) ? 0.0f : clampFreq(fc * std::exp2(dc / 1200), nyq);
+    const double sfo = startTime * c.sampleRate() - static_cast<double>(startFrame);
+    if (sfo > 0) {
+      ++k0;
+      vri += (1 - sfo) * f * rs;
+    } else if (sfo < 0) {
+      vri = -sfo * f * rs;
+    }
+    vri -= std::floor(vri * invSize) * size;
   }
-  // Linear interpolation written as x0 + f*(x1-x0), as in Chromium's vectorised kernels; slow
-  // phase increments (LFOs below ~3.5 Hz) use the 3/5-point Lagrange path of DoInterpolation.
-  const double dsize = static_cast<double>(size);
-  auto wrap = [dsize](double v) { return v >= dsize ? v - dsize : v < 0 ? v + dsize : v; };
-  auto linear = [mask](double v, float tif, const float* lo, const float* hi) {
-    const unsigned i0 = static_cast<unsigned>(v) & mask, i1 = (i0 + 1) & mask;
-    const float f = static_cast<float>(v - static_cast<unsigned>(v));
-    const float h = hi[i0] + f * (hi[i1] - hi[i0]), l = lo[i0] + f * (lo[i1] - lo[i0]);
+  // Chromium (OscillatorHandler::Process): in the quantum where the oscillator starts, the
+  // sample-accurate phase increments are read from index 0 of the quantum, not from the start
+  // frame, so a modulation arrives shifted by the start offset.
+  const int incBase = starting ? k0 : 0;
+  const int n = std::max(0, k1 - k0);
+  const float fsize = static_cast<float>(size), invF = 1.0f / size;
+  auto wrapD = [size, invSize](double x) { return x - std::floor(x * invSize) * size; };
+  auto wrapF = [fsize, invF](float x) {  // WrapVirtualIndexVector
+    const float r = x * invF;
+    int f = static_cast<int>(r);
+    if (r < static_cast<float>(f)) --f;
+    return x - static_cast<float>(f) * fsize;
+  };
+  // Linear interpolation of the vector kernels: x0 + f*(x1-x0), then between the two tables.
+  auto lerp2 = [](unsigned r0, unsigned r1, float fr, float tif, const float* lo, const float* hi) {
+    const float h = hi[r0] + fr * (hi[r1] - hi[r0]), l = lo[r0] + fr * (lo[r1] - lo[r0]);
     return h + tif * (l - h);
   };
   if (!fv && !dv) {
-    const float f = clampFreq(fc * std::exp2(dc / 1200), nyq);
+    // ProcessKRate
+    float f = fc * std::exp2(dc / 1200);
+    f = clampFreq(f, nyq);
     const float* lower; const float* higher; float tif;
     wave_->tablesFor(f, lower, higher, tif);
     const float incr = f * rs;
-    if (std::fabs(incr) >= PeriodicWave::kInterpolate2Point && std::fabs(incr) < dsize) {
-      for (int k = k0; k < k1; ++k) { y[k] = linear(vri, tif, lower, higher); vri = wrap(vri + incr); }
+    if (incr >= PeriodicWave::kInterpolate2Point) {
+      // ProcessKRateVector (SSE2): four float lanes advanced by 4*incr, re-wrapped each group.
+      const int loops = n / 4;
+      float lane[4];
+      for (int m = 0; m < 4; ++m) lane[m] = wrapF(static_cast<float>(vri + m * static_cast<double>(incr)));
+      const float inc4 = 4 * incr;
+      for (int g = 0; g < loops; ++g) {
+        for (int m = 0; m < 4; ++m) {
+          const unsigned r0 = static_cast<unsigned>(static_cast<int>(lane[m])) & mask, r1 = (r0 + 1) & mask;
+          const float fr = lane[m] - static_cast<float>(static_cast<int>(r0));
+          y[k0 + 4 * g + m] = lerp2(r0, r1, fr, tif, lower, higher);
+        }
+        for (int m = 0; m < 4; ++m) lane[m] = wrapF(lane[m] + inc4);
+      }
+      // ProcessKRateScalar for the remainder, from start + k*incr.
+      const int kk = 4 * loops;
+      double v = wrapD(vri + kk * static_cast<double>(incr));
+      for (int k = k0 + kk; k < k1; ++k) {
+        unsigned r0 = static_cast<unsigned>(v);
+        const float fr = static_cast<float>(v) - r0;
+        r0 &= mask;
+        const unsigned r1 = (r0 + 1) & mask;
+        y[k] = lerp2(r0, r1, fr, tif, lower, higher);
+        v = wrapD(v + incr);
+      }
+      // "Recompute to reduce round-off": the phase advances by n*incr from the quantum's start.
+      vri = wrapD(vri + n * static_cast<double>(incr));
     } else {
       for (int k = k0; k < k1; ++k) {
         y[k] = doInterpolation(vri, std::fabs(incr), mask, tif, lower, higher);
-        vri += incr;
-        vri -= std::floor(vri * invSize) * size;
+        vri = wrapD(vri + incr);
       }
     }
   } else {
-    // Table selection only when the frequency moved by more than 0.1% (vibrato, FM).
-    float lastF = std::numeric_limits<float>::quiet_NaN();
-    const float* lower = nullptr; const float* higher = nullptr; float tif = 0;
-    const float detuneScale = dv ? 1.0f : std::exp2(dc / 1200);
-    for (int k = k0; k < k1; ++k) {
-      const float f = clampFreq((fv ? fv[k] : fc) * (dv ? std::exp2(dv[k] / 1200) : detuneScale), nyq);
-      if (!(std::fabs(f - lastF) <= 1e-3f * std::fabs(lastF))) { wave_->tablesFor(f, lower, higher, tif); lastF = f; }
-      const float incr = f * rs, ai = std::fabs(incr);
-      if (ai >= PeriodicWave::kInterpolate2Point && ai < dsize) {
-        y[k] = linear(vri, tif, lower, higher);
-        vri = wrap(vri + incr);
-      } else {
-        y[k] = doInterpolation(vri, ai, mask, tif, lower, higher);
-        vri += incr;
-        vri -= std::floor(vri * invSize) * size;
+    // CalculateSampleAccuratePhaseIncrements, with Chromium's order of float operations.
+    float* inc = c.scratch(4);
+    float finalScale = rs;
+    if (!fv) finalScale *= fc;
+    if (dv) {
+      const float k1200 = static_cast<float>(1.0 / 1200);
+      for (int k = 0; k < kQ; ++k) {
+        const float m = std::exp2(dv[k] * k1200);
+        inc[k] = fv ? fv[k] * m : m;
       }
+    } else {
+      finalScale *= std::exp2(dc / 1200);
+      for (int k = 0; k < kQ; ++k) inc[k] = fv[k];
+    }
+    for (int k = 0; k < kQ; ++k) inc[k] = clampFreq(inc[k], nyq) * finalScale;
+    const float invRs = 1 / rs;
+    // ProcessARateVector: groups of four, double phase sums, one wrap per group.
+    const int loops = n / 4;
+    int k = k0;
+    for (int g = 0; g < loops; ++g, k += 4) {
+      float in4[4];
+      const float* lo[4]; const float* hi[4]; float tf[4];
+      bool big = true;
+      for (int m = 0; m < 4; ++m) {
+        in4[m] = inc[k + m - incBase];
+        big = big && std::fabs(in4[m]) >= PeriodicWave::kInterpolate2Point;
+        wave_->tablesFor(invRs * in4[m], lo[m], hi[m], tf[m]);
+      }
+      if (big) {
+        double sum[4];
+        sum[0] = in4[0];
+        for (int m = 1; m < 4; ++m) sum[m] = sum[m - 1] + in4[m];
+        const double idx[4] = {wrapD(vri), wrapD(vri + sum[0]), wrapD(vri + sum[1]), wrapD(vri + sum[2])};
+        for (int m = 0; m < 4; ++m) {
+          const int i0 = static_cast<int>(idx[m]);
+          const float fr = static_cast<float>(idx[m]) - static_cast<float>(i0);
+          const unsigned r0 = static_cast<unsigned>(i0) & mask, r1 = (static_cast<unsigned>(i0) + 1) & mask;
+          y[k + m] = lerp2(r0, r1, fr, tf[m], lo[m], hi[m]);
+        }
+        vri = wrapD(vri + sum[3]);
+      } else {
+        for (int m = 0; m < 4; ++m) {
+          y[k + m] = doInterpolation(vri, std::fabs(in4[m]), mask, tf[m], lo[m], hi[m]);
+          vri = wrapD(vri + in4[m]);
+        }
+      }
+    }
+    // ProcessARateScalar for the remainder.
+    for (; k < k1; ++k) {
+      const float incr = inc[k - incBase];
+      const float* lower; const float* higher; float tif;
+      wave_->tablesFor(invRs * incr, lower, higher, tif);
+      y[k] = doInterpolation(vri, std::fabs(incr), mask, tif, lower, higher);
+      vri = wrapD(vri + incr);
     }
   }
   index_ = vri;
@@ -300,7 +447,11 @@ void StereoPannerNode::process(Context& c, Bus& out) {
   const double h = kPi / 2;
   float* L = out.d[0];
   float* R = out.d[1];
-  if (in.ch == 1) {
+  // The law follows the input's channel count in Chromium's sense (declIn), not the samples:
+  // a mono signal next to a silent stereo connection is panned as stereo with L = R.
+  const bool stereo = in.ch == 2 || declInSnap >= 2;
+  if (stereo && in.ch == 1) std::memcpy(in.d[1], in.d[0], sizeof(float) * kQ);
+  if (!stereo) {
     const float* x = in.d[0];
     if (!pv) {
       const double p = std::clamp<double>(pc, -1, 1), u = (p + 1) / 2;
@@ -331,6 +482,13 @@ void StereoPannerNode::process(Context& c, Bus& out) {
 void BufferSourceNode::start(double when, double offset) {
   ScheduledSource::start(when);
   offset_ = std::max(0.0, offset);
+  if (buffer) offset_ = std::min(offset_, buffer->duration());
+  // ClampGrainParameters: at playbackRate 1 (and no detune) the offset snaps to a whole frame, so the
+  // buffer plays without interpolation; otherwise the fractional position is kept.
+  if (buffer && playbackRate.value() == 1.0f && detune.value() == 0.0f)
+    offsetIndex_ = static_cast<double>(timeToSampleFrame(offset_, buffer->sampleRate, Rounding::Nearest));
+  else
+    offsetIndex_ = buffer ? offset_ * buffer->sampleRate : 0;
 }
 
 int64_t BufferSourceNode::sourceEnd() const {
@@ -352,24 +510,36 @@ void BufferSourceNode::process(Context& c, Bus& out) {
   const int k1 = static_cast<int>(std::min<int64_t>(kQ, stopFrame - f0));
   const AudioBuffer& b = *buffer;
   out.zero(b.channels);
-  if (k0 > 0 || (startFrame >= f0 && startFrame < f0 + kQ)) index_ = offset_ * b.sampleRate;
-  const double rate = pr * std::exp2(dt / 1200.0) * b.sampleRate / c.sampleRate();
+  // ComputePlaybackRate: (buffer rate / context rate) * playbackRate * 2^(detune/1200).
+  double rate = b.sampleRate / c.sampleRate() * static_cast<double>(pr);
+  rate *= std::pow(2.0, static_cast<double>(dt / 1200));
+  if (!started_) {
+    // Chromium's forward start-time adjustment: a start between two frames skips that fraction.
+    started_ = true;
+    index_ = offsetIndex_;
+    const double startOffset = startTime * c.sampleRate() - static_cast<double>(startFrame);
+    if (startOffset < 0 && rate != 0) index_ += std::fabs(startOffset * rate);
+  }
   const double len = b.length;
   double idx = index_;
   for (int k = k0; k < k1; ++k) {
     if (loop) {
-      if (idx >= len || idx < 0) idx -= std::floor(idx / len) * len;
+      if (idx >= len) idx = std::fmod(idx - len, len);
     } else if (idx >= len || idx < 0) {
       finished_ = true;
       break;
     }
-    const int i0 = static_cast<int>(idx);
+    const unsigned i0 = static_cast<unsigned>(idx);
     const double fr = idx - i0;
-    int i1 = i0 + 1;
-    if (i1 >= b.length) i1 = loop ? 0 : b.length - 1;
+    unsigned i1 = i0 + 1;
+    if (loop && i1 >= len) i1 = 0;
+    else if (i1 >= static_cast<unsigned>(b.length)) i1 = i0;
     for (int ch = 0; ch < b.channels; ++ch) {
       const float* d = b.data[ch].data();
-      out.d[ch][k] = static_cast<float>(d[i0] + fr * (d[i1] - d[i0]));
+      double v;
+      if (i0 == i1 && i0 >= 1) v = d[i0] + (static_cast<double>(d[i0]) - d[i0 - 1]) * fr;  // extrapolate at the end
+      else v = (1.0 - fr) * d[i0] + fr * d[i1];
+      out.d[ch][k] = static_cast<float>(v);
     }
     idx += rate;
   }
@@ -377,14 +547,12 @@ void BufferSourceNode::process(Context& c, Bus& out) {
 }
 
 // --- WaveShaper -------------------------------------------------------------------------
-void WaveShaperNode::setCurve(std::shared_ptr<const std::vector<float>> curve) { curve_ = std::move(curve); }
-
 void WaveShaperNode::process(Context&, Bus& out) {
   if (in.silent) { out.clear(); return; }
   out = in;
   in.clear();
-  if (!curve_ || curve_->empty()) return;
-  const std::vector<float>& cv = *curve_;
+  if (curve_.empty()) return;
+  const std::vector<float>& cv = curve_;
   const int n = static_cast<int>(cv.size());
   const double half = (n - 1) / 2.0;
   for (int ch = 0; ch < out.ch; ++ch) {

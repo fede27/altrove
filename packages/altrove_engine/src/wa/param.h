@@ -79,6 +79,8 @@ class AudioParam {
   int n_ = 0;
   bool anchored_ = false;     // ev_[0] has started
   double anchorStart_ = 0;    // value at the anchor start (Target)
+  bool targetFresh_ = false;  // the anchor is a SetTarget that has not produced a frame yet
+  float lastOut_ = 0;         // value of the previous frame (Chromium continues SetTarget from it)
   int inputs_ = 0;
   int dropped_ = 0;
 };

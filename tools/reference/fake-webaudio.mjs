@@ -56,6 +56,11 @@ export function describe(v) {
   }
   if (v instanceof FakeBuffer) return '#buffer';
   if (typeof v === 'function') return '#fn';
+  if (v && typeof v === 'object') {  // plain data (an orbit of V): copy it as it is at call time
+    const o = {};
+    for (const [k, x] of Object.entries(v)) if (typeof x === 'number' || typeof x === 'boolean') o[k] = x;
+    return o;
+  }
   return v;
 }
 

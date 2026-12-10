@@ -1,0 +1,593 @@
+{
+  "@@locale": "it",
+  "terminalName": "Terminal di nebbia",
+  "terminalSub": "Loop di nastro che non si incontrano mai, una città che respira sotto la pioggia.",
+  "terminalAxis": "Luogo",
+  "terminalEndA": "Aeroporto all'alba",
+  "terminalEndB": "Città al neon",
+  "terminalTap": "Tocca un'orbita per zittirla o riportarla.",
+  "terminalAria": "Orbite dei loop di nastro attorno a una luce che respira",
+  "terminalSlFogName": "Nebbia",
+  "terminalSlFogDesc": "attutisce e allontana",
+  "terminalSlRainName": "Pioggia",
+  "terminalSlRainDesc": "gocce sui vetri",
+  "terminalSlUmidName": "Umidità",
+  "terminalSlUmidDesc": "quanto è grande la stanza",
+  "terminalSlWindName": "Vento",
+  "terminalSlWindDesc": "desintonia, aria che passa",
+  "terminalSlSlowName": "Lentezza",
+  "terminalSlSlowDesc": "velocità delle orbite",
+  "terminalPreset0": "Alba al terminal",
+  "terminalPreset1": "Pioggia sul distretto",
+  "terminalPreset2": "Stanza vuota",
+  "terminalPreset3": "Bordo della città",
+  "terminalCard0": "Lascia che la nebbia salga di un piano.",
+  "terminalCard1": "Una finestra si apre da qualche parte. Entra aria.",
+  "terminalCard2": "Il traffico lontano si placa.",
+  "terminalCard3": "Ascolta la stanza, non la nota.",
+  "terminalCard4": "Rallenta, come chi aspetta un volo in ritardo.",
+  "terminalCard5": "Il neon trema. Lascialo fare.",
+  "terminalCard6": "Torna al terminal deserto, all'alba.",
+  "terminalCard7": "La pioggia ha ancora qualcosa da dire.",
+  "terminalCard8": "Togli un velo.",
+  "terminalCard9": "Un'orbita dimentica la sua nota.",
+  "terminalCard10": "L'errore è un'altra stanza della casa.",
+  "terminalCard11": "Il vento cambia idea.",
+  "terminalMode0": "Re♭ maggiore, settima e nona",
+  "terminalMode1": "Fa minore dorico",
+  "terminalMode2": "La♭ lidio",
+  "terminalMode3": "Re minore sospeso",
+  "terminalMode4": "Mi♭ pentatonico",
+  "mareName": "Risacca di luna",
+  "mareSub": "Boe che lampeggiano ognuna col suo respiro, onde che arrivano da un orizzonte senza fine.",
+  "mareAxis": "Rotta",
+  "mareEndA": "Riva",
+  "mareEndB": "Mare aperto",
+  "mareTap": "Tocca una boa per spegnerla o riaccenderla.",
+  "mareAria": "Mare notturno di linee in prospettiva con boe luminose che pulsano",
+  "mareSlWavesName": "Onde",
+  "mareSlWavesDesc": "altezza della risacca",
+  "mareSlLapName": "Sciabordio",
+  "mareSlLapDesc": "acqua contro lo scafo",
+  "mareSlFogName": "Foschia",
+  "mareSlFogDesc": "sale sul pelo dell'acqua",
+  "mareSlUmidName": "Profondità",
+  "mareSlUmidDesc": "quanto è vasto il mare",
+  "mareSlWindName": "Brezza",
+  "mareSlWindDesc": "aria salmastra, desintonia",
+  "mareSlSlowName": "Lentezza",
+  "mareSlSlowDesc": "respiro di onde e boe",
+  "marePreset0": "Riva al crepuscolo",
+  "marePreset1": "Bonaccia",
+  "marePreset2": "Mare aperto",
+  "marePreset3": "Burrasca lontana",
+  "mareCard0": "La marea sale senza far rumore.",
+  "mareCard1": "Allontanati dalla riva.",
+  "mareCard2": "Torna dove i piedi toccano.",
+  "mareCard3": "Il mare chiede calma.",
+  "mareCard4": "Ascolta l'acqua contro lo scafo.",
+  "mareCard5": "Una foschia leggera sul pelo dell'acqua.",
+  "mareCard6": "Scendi di qualche metro.",
+  "mareCard7": "La brezza gira.",
+  "mareCard8": "Respira con la risacca.",
+  "mareCard9": "Una boa cambia luce.",
+  "mareCard10": "L'errore è un'altra stanza della casa.",
+  "mareMode0": "Mi lidio, aperto",
+  "mareMode1": "Sol misolidio",
+  "mareMode2": "Si minore, per quarte",
+  "mareMode3": "Re maggiore sospeso",
+  "solarisName": "Il mare che pensa",
+  "solarisSub": "Un oceano vivo sotto due soli. Ti ascolta, ti imita e ti restituisce i ricordi, sempre un po' sbagliati.",
+  "solarisAxis": "Sole",
+  "solarisEndA": "Sole rosso",
+  "solarisEndB": "Sole blu",
+  "solarisTap": "Tocca una luce sotto la superficie per spegnerla o riaccenderla. Quando torni ai comandi dopo tanto silenzio, l'oceano se ne accorge.",
+  "solarisAria": "Oceano di plasma sotto due soli, uno rosso e uno blu, da cui emergono forme luminose",
+  "solarisSlPlasmaName": "Plasma",
+  "solarisSlPlasmaDesc": "viscosità, glissandi",
+  "solarisSlMemoryName": "Ricordi",
+  "solarisSlMemoryDesc": "quanto spesso torna un Ospite",
+  "solarisSlMimoName": "Mimoidi",
+  "solarisSlMimoDesc": "quanto l'oceano imita sé stesso",
+  "solarisSlFogName": "Bruma",
+  "solarisSlFogDesc": "vela la superficie",
+  "solarisSlUmidName": "Vastità",
+  "solarisSlUmidDesc": "spazio e riverbero",
+  "solarisSlWindName": "Inquietudine",
+  "solarisSlWindDesc": "desintonia, tremolio",
+  "solarisSlSlowName": "Lentezza",
+  "solarisSlSlowDesc": "respiro delle luci",
+  "solarisPreset0": "Giorno rosso",
+  "solarisPreset1": "Giorno blu",
+  "solarisPreset2": "Doppio tramonto",
+  "solarisPreset3": "L'oceano dorme",
+  "solarisCard0": "L'oceano trattiene il respiro.",
+  "solarisCard1": "Il plasma si addensa.",
+  "solarisCard2": "Un ricordo bussa da sotto la superficie.",
+  "solarisCard3": "Lascia che il mare imiti sé stesso.",
+  "solarisCard4": "Una bruma sale dal plasma.",
+  "solarisCard5": "La stanza si allarga fino all'orizzonte.",
+  "solarisCard6": "Smetti di cercare un significato.",
+  "solarisCard7": "Rallenta: l'oceano pensa in secoli.",
+  "solarisCard8": "Una forma dimentica chi imitava.",
+  "solarisCard9": "L'errore è un'altra stanza della casa.",
+  "solarisMode0": "due soli su Do",
+  "solarisMode1": "due soli su Re",
+  "solarisMode2": "due soli su La",
+  "solarisMode3": "due soli su Mi",
+  "mandalaName": "Il cerchio paziente",
+  "mandalaSub": "Anelli di ritmo che crescono dal centro come sabbia colorata, sopra un bordone di armonici naturali. A fine sessione il vento li porta via.",
+  "mandalaAxis": "Materia",
+  "mandalaEndA": "Legno",
+  "mandalaEndB": "Metallo",
+  "mandalaTap": "Tocca un anello per zittirlo o riportarlo. «Soffia» spazza il mandala e lo fa ricominciare dal centro.",
+  "mandalaAria": "Mandala di sabbia che cresce a cerchi concentrici dal centro",
+  "mandalaSlDensName": "Densità",
+  "mandalaSlDensDesc": "colpi su ogni anello",
+  "mandalaSlRingsName": "Anelli",
+  "mandalaSlRingsDesc": "fin dove cresce il cerchio",
+  "mandalaSlPureName": "Purezza",
+  "mandalaSlPureDesc": "da temperato ad armonici naturali",
+  "mandalaSlDroneName": "Bordone",
+  "mandalaSlDroneDesc": "il centro che tiene",
+  "mandalaSlSymName": "Simmetria",
+  "mandalaSlSymDesc": "da 4 a 12 assi",
+  "mandalaSlUmidName": "Spazio",
+  "mandalaSlUmidDesc": "riverbero",
+  "mandalaSlSlowName": "Lentezza",
+  "mandalaSlSlowDesc": "tempo del respiro",
+  "mandalaPreset0": "Legno e silenzio",
+  "mandalaPreset1": "Metallo lento",
+  "mandalaPreset2": "Mattino di marimba",
+  "mandalaPreset3": "Solo il centro",
+  "mandalaCard0": "Aggiungi un granello alla volta.",
+  "mandalaCard1": "Un anello in più, verso l'esterno.",
+  "mandalaCard2": "Lascia che il centro tenga.",
+  "mandalaCard3": "Accorda con l'orecchio, non con la regola.",
+  "mandalaCard4": "Più legno, meno metallo.",
+  "mandalaCard5": "Fai brillare il metallo.",
+  "mandalaCard6": "Lo spazio tra i colpi è parte del disegno.",
+  "mandalaCard7": "Respira più piano.",
+  "mandalaCard8": "Un anello cambia passo.",
+  "mandalaCard9": "L'errore è un'altra stanza della casa.",
+  "mandalaMode0": "fondamentale La",
+  "mandalaMode1": "fondamentale Sol",
+  "mandalaMode2": "fondamentale Si♭",
+  "mandalaMode3": "fondamentale Re",
+  "giardinoName": "Il tempo del muschio",
+  "giardinoSub": "Un giardino giapponese d'autunno. Pietre, ghiaia rastrellata, acqua che cade nella giara sepolta, e ogni tanto una corda di koto.",
+  "giardinoAxis": "Giardino",
+  "giardinoEndA": "Secco",
+  "giardinoEndB": "Umido",
+  "giardinoTap": "Tocca una pietra per zittirla o riportarla. Il muschio cresce piano durante la sessione; a fine sessione scende la sera.",
+  "giardinoAria": "Giardino giapponese visto dall'alto con pietre, ghiaia rastrellata, muschio e foglie d'acero",
+  "giardinoSlMaName": "Ma",
+  "giardinoSlMaDesc": "il silenzio tra le cose",
+  "giardinoSlWaterName": "Acqua",
+  "giardinoSlWaterDesc": "bambù e giara sepolta",
+  "giardinoSlRainName": "Pioggia",
+  "giardinoSlRainDesc": "pioggia fine sulle foglie",
+  "giardinoSlKotoName": "Koto",
+  "giardinoSlKotoDesc": "quanto spesso una corda",
+  "giardinoSlWindName": "Vento",
+  "giardinoSlWindDesc": "foglie, aceri, desintonia",
+  "giardinoSlUmidName": "Spazio",
+  "giardinoSlUmidDesc": "riverbero",
+  "giardinoSlSlowName": "Lentezza",
+  "giardinoSlSlowDesc": "respiro delle pietre",
+  "giardinoPreset0": "Ghiaia rastrellata",
+  "giardinoPreset1": "Dopo la pioggia",
+  "giardinoPreset2": "Pioggia sul muschio",
+  "giardinoPreset3": "Sera d'autunno",
+  "giardinoCard0": "Lascia più spazio tra le cose.",
+  "giardinoCard1": "Riempi un vuoto, uno solo.",
+  "giardinoCard2": "L'acqua scorre un po' più forte.",
+  "giardinoCard3": "La pioggia smette piano.",
+  "giardinoCard4": "Comincia a piovere sul muschio.",
+  "giardinoCard5": "Il koto tace.",
+  "giardinoCard6": "Qualcuno sfiora una corda.",
+  "giardinoCard7": "Il vento muove gli aceri.",
+  "giardinoCard8": "La ghiaia si asciuga.",
+  "giardinoCard9": "Il muschio beve.",
+  "giardinoCard10": "Una pietra cambia voce.",
+  "giardinoCard11": "L'errore è un'altra stanza della casa.",
+  "giardinoMode0": "scala in su Re",
+  "giardinoMode1": "scala in su Mi",
+  "giardinoMode2": "scala in su La",
+  "giardinoMode3": "scala in su Sol",
+  "escherName": "Lo strano anello",
+  "escherSub": "Un motivo che cambia una nota alla volta, un canone che si legge al contrario, una scala che scende per sempre senza mai arrivare. Una tonalità che scivola giù di modo in modo e si ritrova al punto di partenza.",
+  "escherAxis": "Scala",
+  "escherEndA": "Scende",
+  "escherEndB": "Sale",
+  "escherTap": "Tocca la figura impossibile per invertire il verso della scala. Al centro la scala resta ferma.",
+  "escherAria": "Tassellazione che si trasforma lentamente con al centro un triangolo impossibile percorso da una luce",
+  "escherSlMetaName": "Metamorfosi",
+  "escherSlMetaDesc": "quanto spesso cambiano motivo e modo",
+  "escherSlVertName": "Vertigine",
+  "escherSlVertDesc": "la scala che non finisce",
+  "escherSlCanonName": "Canone",
+  "escherSlCanonDesc": "la voce che va all'indietro",
+  "escherSlAmbName": "Ambiguità",
+  "escherSlAmbDesc": "figura e sfondo si scambiano",
+  "escherSlUmidName": "Spazio",
+  "escherSlUmidDesc": "riverbero",
+  "escherSlSlowName": "Lentezza",
+  "escherSlSlowDesc": "passo del motivo e della scala",
+  "escherPreset0": "Discesa lenta",
+  "escherPreset1": "Scala ferma",
+  "escherPreset2": "Canone del granchio",
+  "escherPreset3": "Metamorfosi",
+  "escherCard0": "Cambia una sola nota.",
+  "escherCard1": "Lascia il motivo com'è, per un po'.",
+  "escherCard2": "Scendi ancora di un gradino.",
+  "escherCard3": "Sali, per una volta.",
+  "escherCard4": "Lo sfondo diventa figura.",
+  "escherCard5": "Ascolta la voce che va all'indietro.",
+  "escherCard6": "La vertigine si placa.",
+  "escherCard7": "La stanza diventa più grande.",
+  "escherCard8": "Rallenta il passo.",
+  "escherCard9": "Una nota cambia di posto.",
+  "escherCard10": "L'errore è un'altra stanza della casa.",
+  "lofiName": "Lampada spenta",
+  "lofiSub": "Un beat lo-fi alla scrivania che, battuta dopo battuta, si scioglie in una marea lenta. Niente si spegne di colpo: la batteria diventa respiro.",
+  "lofiAxis": "Profondità",
+  "lofiEndA": "Scrivania",
+  "lofiEndB": "Marea",
+  "lofiTap": "Tocca la scena per fermare la discesa dove sei, o per farla ripartire.",
+  "lofiAria": "Una stanza di notte con scrivania, lampada, radio e tazza fumante, e una finestra con la pioggia e le luci della città",
+  "lofiChips": "Stazioni della discesa",
+  "lofiSlRainName": "Pioggia",
+  "lofiSlRainDesc": "sul vetro della finestra",
+  "lofiSlVinylName": "Vinile",
+  "lofiSlVinylDesc": "crepitio e polvere",
+  "lofiSlSwingName": "Swing",
+  "lofiSlSwingDesc": "quanto ciondola il beat",
+  "lofiSlFogName": "Penombra",
+  "lofiSlFogDesc": "il suono si allontana",
+  "lofiSlUmidName": "Stanza",
+  "lofiSlUmidDesc": "riverbero",
+  "lofiSlWindName": "Oscillazione",
+  "lofiSlWindDesc": "il nastro che ondeggia",
+  "lofiPreset0": "Scrivania",
+  "lofiPreset1": "Lampada",
+  "lofiPreset2": "Coperta",
+  "lofiPreset3": "Finestra",
+  "lofiPreset4": "Marea",
+  "lofiCard0": "La pioggia si fa più fitta.",
+  "lofiCard1": "Smette quasi di piovere.",
+  "lofiCard2": "Il disco gira ancora un po'.",
+  "lofiCard3": "Soffia via la polvere dal vinile.",
+  "lofiCard4": "Il beat ciondola di più.",
+  "lofiCard5": "Abbassa la luce di un filo.",
+  "lofiCard6": "La stanza si allarga.",
+  "lofiCard7": "Smetti di contare le battute.",
+  "lofiCard8": "L'errore è un'altra stanza della casa.",
+  "lofiMode0": "Fa maggiore, ii–V–I con le none",
+  "lofiMode1": "Mi♭ maggiore, Rhodes in cerchio",
+  "lofiMode2": "Do minore, pioggia in eolio",
+  "lofiMode3": "La♭ maggiore, discesa per gradi",
+  "lofiMode4": "Re minore, vamp dorico",
+  "station0": "Scrivania",
+  "station1": "Lampada",
+  "station2": "Coperta",
+  "station3": "Finestra",
+  "station4": "Marea",
+  "sectionIntro": "introduzione",
+  "sectionA1": "tema",
+  "sectionA2": "tema",
+  "sectionB": "variazione",
+  "sectionC": "ponte",
+  "sectionDrop": "senza batteria",
+  "sectionBrk": "pausa",
+  "note0": "Do",
+  "note1": "Do♯",
+  "note2": "Re",
+  "note3": "Mi♭",
+  "note4": "Mi",
+  "note5": "Fa",
+  "note6": "Fa♯",
+  "note7": "Sol",
+  "note8": "La♭",
+  "note9": "La",
+  "note10": "Si♭",
+  "note11": "Si",
+  "escherMode0": "lidio",
+  "escherMode1": "ionico",
+  "escherMode2": "misolidio",
+  "escherMode3": "dorico",
+  "escherMode4": "eolio",
+  "escherMode5": "frigio",
+  "escherMode6": "locrio",
+  "appTitle": "Altrove",
+  "enterDream": "Entra nel sogno",
+  "play": "Avvia",
+  "pause": "Pausa",
+  "volume": "Volume",
+  "seedTitle": "Seme del sogno",
+  "seedLabel": "Parola seme",
+  "seedButton": "Sogna",
+  "seedNote": "Ogni parola genera sempre lo stesso sogno: scala, note e periodi dei loop.",
+  "modeNow": "Ora: {mode}.",
+  "@modeNow": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "descentTitle": "Discesa",
+  "descentStop": "Ferma",
+  "minutes": "{n} min",
+  "@minutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "descentNote": "La Profondità scende da sola fino alla Marea, poi la Marea resta per sempre. Puoi spostare il cursore quando vuoi: la discesa riparte da lì. Tocca la scena per fermarla dove sei.",
+  "atmosphereTitle": "Atmosfera",
+  "tapeTitle": "Nastro",
+  "tapeWear": "Usura",
+  "tapeNew": "nastro nuovo",
+  "tapeSomePasses": "qualche passaggio",
+  "tapeWorn": "consumato",
+  "tapeMemory": "quasi un ricordo",
+  "tapeAging": "Il nastro invecchia durante la sessione",
+  "sessionTitle": "Sessione",
+  "sessionEndless": "Infinita",
+  "sessionNote": "Il suono entra piano, resta stabile e si scioglie negli ultimi minuti.",
+  "driftTitle": "Deriva",
+  "driftLabel": "Carte oblique: ogni pochi minuti il sogno si sposta da solo",
+  "placesTitle": "Luoghi del sogno",
+  "zenButton": "Non toccarmi",
+  "zenNote": "Nasconde i comandi e lascia solo il respiro. Tocca la scena per tornare.",
+  "solarisCycle": "I due soli si alternano da soli",
+  "mandalaBlow": "Soffia via il mandala",
+  "settingsTitle": "Impostazioni",
+  "settingsParallax": "Parallasse: la scena segue il movimento del telefono",
+  "settingsKeepScreenOn": "Tieni lo schermo acceso",
+  "waiting": "In attesa",
+  "paused": "In pausa",
+  "timeLeft": "Resta {time}",
+  "@timeLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "flyingFor": "In volo da {time}",
+  "@flyingFor": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "atSeaFor": "In mare da {time}",
+  "@atSeaFor": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "inTide": "In marea",
+  "descentPaused": "Discesa in pausa",
+  "tideIn": "Marea tra {time}",
+  "@tideIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "descentStopped": "Discesa ferma",
+  "statusMode": "{env} · {mode}",
+  "@statusMode": {
+    "placeholders": {
+      "env": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionEndTerminal": "Sessione conclusa. Il terminal si svuota.",
+  "sessionEndMare": "Sessione conclusa. La marea si ritira.",
+  "sessionEndSolaris": "Sessione conclusa. L'oceano torna a dormire.",
+  "sessionEndMandala": "Sessione conclusa. La sabbia torna al vento.",
+  "sessionEndGiardino": "Sessione conclusa. Nel giardino è sera.",
+  "sessionEndLofi": "Sessione conclusa.",
+  "sessionEndEscher": "Sessione conclusa. La scala si ferma.",
+  "newDream": "Nuovo sogno: {mode}",
+  "@newDream": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "cardRises": "{param} sale piano",
+  "@cardRises": {
+    "placeholders": {
+      "param": {
+        "type": "String"
+      }
+    }
+  },
+  "cardFalls": "{param} scende piano",
+  "@cardFalls": {
+    "placeholders": {
+      "param": {
+        "type": "String"
+      }
+    }
+  },
+  "cardNoteChanges": "Una nota cambia",
+  "cardRhythmTurns": "Un ritmo ruota",
+  "cardMelodyChanges": "La melodia cambia una nota",
+  "muteTerminalOff": "Orbita {n} in silenzio",
+  "@muteTerminalOff": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteTerminalOn": "Orbita {n} di nuovo in volo",
+  "@muteTerminalOn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteMareOff": "Boa {n} spenta",
+  "@muteMareOff": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteMareOn": "Boa {n} di nuovo accesa",
+  "@muteMareOn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteSolarisOff": "Luce {n} spenta",
+  "@muteSolarisOff": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteSolarisOn": "Luce {n} di nuovo accesa",
+  "@muteSolarisOn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteGiardinoOff": "Pietra {n} in silenzio",
+  "@muteGiardinoOff": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "muteGiardinoOn": "Pietra {n} di nuovo viva",
+  "@muteGiardinoOn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ringOff": "Anello {n} in silenzio",
+  "@ringOff": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ringOn": "Anello {n} di nuovo in cammino",
+  "@ringOn": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sandBlows": "La sabbia vola via",
+  "escherFlip": "La scala cambia verso",
+  "oceanNotices": "L'oceano si accorge di te",
+  "descentToTide": "Discesa verso la Marea: {n} minuti per tutto il percorso",
+  "@descentToTide": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "descentHeldAt": "Discesa ferma: resti a {station}",
+  "@descentHeldAt": {
+    "placeholders": {
+      "station": {
+        "type": "String"
+      }
+    }
+  },
+  "descentPausedAt": "Discesa in pausa: resti a {station}",
+  "@descentPausedAt": {
+    "placeholders": {
+      "station": {
+        "type": "String"
+      }
+    }
+  },
+  "descentResumes": "La discesa riprende",
+  "guestReturns": "Torna un ricordo: «{word}»",
+  "@guestReturns": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "guestIntact": "quasi intatto",
+  "guestDifferent": "un po' diverso",
+  "guestUnrecognisable": "irriconoscibile, eppure familiare",
+  "showControls": "Mostra i comandi",
+  "moreControls": "Altri comandi",
+  "environmentTitle": "Ambiente",
+  "solarisRedDay": "giorno rosso",
+  "solarisBlueDay": "giorno blu",
+  "solarisDusk": "doppio tramonto",
+  "solarisWatches": "ti osserva",
+  "solarisListens": "ti ascolta",
+  "solarisDreams": "sogna",
+  "mandalaRings": "{revealed} anelli su {allowed}",
+  "@mandalaRings": {
+    "placeholders": {
+      "revealed": {
+        "type": "int"
+      },
+      "allowed": {
+        "type": "int"
+      }
+    }
+  },
+  "mandalaAxes": "{n} assi",
+  "@mandalaAxes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "escherStairDown": "la scala scende",
+  "escherStairUp": "la scala sale",
+  "escherStairStill": "la scala è ferma",
+  "bpm": "{n} BPM",
+  "@bpm": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nextEnvironment": "Ambiente successivo",
+  "previousEnvironment": "Ambiente precedente"
+}

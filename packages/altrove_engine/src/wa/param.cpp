@@ -6,10 +6,18 @@
 namespace alt::wa {
 
 namespace {
-// SetTarget converges: once within this relative distance it snaps to the target (as Chromium does),
-// so long-settled params become constant and silent subgraphs can be detected.
-constexpr double kTargetSnapRel = 1.5e-6;
-constexpr double kTargetSnapAbs = 1e-9;
+// Chromium's HasSetTargetConverged(): a SetTarget is considered done after 10 time constants, or
+// once the value is within exp(-10) of the target (relative to the value; absolute for target 0).
+// From then on the value is exactly the target.
+constexpr float kTimeConstantsToConverge = 10.0f;
+constexpr float kSetTargetThreshold = 4.539992976248485e-05f;
+
+bool hasSetTargetConverged(float value, float target, double now, double start, double tau) {
+  if (now > start + kTimeConstantsToConverge * tau) return true;
+  if (target == 0 && std::fabs(value) < kSetTargetThreshold) return true;
+  if (target != 0 && std::fabs(target - value) < kSetTargetThreshold * std::fabs(value)) return true;
+  return false;
+}
 }  // namespace
 
 void AudioParam::init(const double* clock, double sampleRate, float value, float minValue, float maxValue, Rate rate) {
@@ -127,13 +135,18 @@ double AudioParam::segmentValue(double t) const {
 }
 
 void AudioParam::startNext(double t) {
-  const double before = segmentValue(t);
+  double before = segmentValue(t);
+  // A SetTarget starts from the value of the previous frame when the previous automation was a
+  // (still moving) SetTarget, as Chromium does; constant segments and finished ramps give their value.
+  const bool prevMoving = anchored_ && ev_[0].type == Type::Target && !nextIsRamp();
+  if (prevMoving) before = lastOut_;
   if (anchored_) {
     for (int i = 1; i < n_; ++i) ev_[i - 1] = ev_[i];
     --n_;
   }
   anchored_ = true;
   anchorStart_ = before;
+  targetFresh_ = ev_[0].type == Type::Target;
 }
 
 bool AudioParam::isConstantAt(int64_t frame0, float& v) const {
@@ -161,6 +174,11 @@ const float* AudioParam::process(int64_t frame0, float* out, float& constant) {
     const double t = static_cast<double>(frame0) / sr_;
     while (next() < n_ && ev_[next()].time <= t) startNext(ev_[next()].time);
     double v = segmentValue(t);
+    if (anchored_ && ev_[0].type == Type::Target && next() >= n_ &&
+        hasSetTargetConverged(static_cast<float>(v), ev_[0].value, t, ev_[0].time, ev_[0].tau)) {
+      ev_[0].type = Type::Set;
+      v = ev_[0].value;
+    }
     intrinsic_ = static_cast<float>(v);
     if (!mod.silent) v += mod.ch == 2 ? 0.5 * (mod.d[0][0] + mod.d[1][0]) : mod.d[0][0];
     mod.clear();
@@ -172,6 +190,7 @@ const float* AudioParam::process(int64_t frame0, float* out, float& constant) {
   double firstConst = 0;
   bool haveFirst = false;
   int k = 0;
+  lastOut_ = intrinsic_;
   while (k < kQ) {
     const double t = static_cast<double>(frame0 + k) / sr_;
     while (next() < n_ && ev_[next()].time <= t) startNext(ev_[next()].time);
@@ -207,30 +226,61 @@ const float* AudioParam::process(int64_t frame0, float* out, float& constant) {
       }
       allConst = false;
     } else if (anchored_ && ev_[0].type == Type::Target) {
-      const Event& a = ev_[0];
-      double v = segmentValue(t);
-      const double c = std::exp(-dt / a.tau);
-      for (int i = k; i < kEnd; ++i) { out[i] = static_cast<float>(v); v = a.value + (v - a.value) * c; }
-      allConst = false;
+      // Chromium's ProcessSetTarget: exact value at the event's first frame, then from the last
+      // output one discrete step per frame; four frames at a time in float (the x86 kernel), the
+      // rest in double. In float the approach can stall just short of the target until it is
+      // declared converged (10 time constants), and that is part of the sound we match.
+      Event& a = ev_[0];
+      const float target = a.value;
+      const double dtc = 1 - std::exp(-1 / (a.tau * sr_));
+      float value;
+      if (targetFresh_) {
+        targetFresh_ = false;
+        value = static_cast<float>(anchorStart_);
+        const double el = t - a.time;
+        if (el > 0) value = static_cast<float>(target + (static_cast<double>(value) - target) * std::exp(-el / a.tau));
+      } else {
+        value = lastOut_;
+        value = static_cast<float>(value + (target - value) * dtc);
+      }
+      if (hasSetTargetConverged(value, target, t, a.time, a.tau)) {
+        a.type = Type::Set;
+        for (int i = k; i < kEnd; ++i) out[i] = target;
+        if (!haveFirst) { firstConst = target; haveFirst = true; }
+        else if (target != firstConst) allConst = false;
+      } else {
+        const float c0 = static_cast<float>(dtc);
+        const float c1 = c0 * (2 - c0);
+        const float c2 = c0 * ((c0 - 3) * c0 + 3);
+        const float c3 = c0 * (c0 * ((4 - c0) * c0 - 6) + 4);
+        int i = k;
+        const int trunc = k + ((kEnd - k) / 4) * 4;
+        for (; i < trunc; i += 4) {
+          const float delta = target - value;
+          out[i] = value;
+          out[i + 1] = value + delta * c0;
+          out[i + 2] = value + delta * c1;
+          out[i + 3] = value + delta * c2;
+          value += delta * c3;
+        }
+        double acc = value;
+        for (; i < kEnd; ++i) {
+          out[i] = static_cast<float>(acc);
+          acc += (target - acc) * dtc;
+        }
+        allConst = false;
+      }
     } else {
       const double c = segmentValue(t);
       for (int i = k; i < kEnd; ++i) out[i] = static_cast<float>(c);
       if (!haveFirst) { firstConst = c; haveFirst = true; }
       else if (c != firstConst) allConst = false;
     }
+    lastOut_ = out[kEnd - 1];
     k = kEnd;
   }
 
   intrinsic_ = out[kQ - 1];
-
-  // Converged SetTarget becomes a plain value (Chromium does the same).
-  if (anchored_ && n_ == 1 && ev_[0].type == Type::Target) {
-    const double tg = ev_[0].value, d = std::fabs(intrinsic_ - tg);
-    if (d <= kTargetSnapRel * std::fabs(tg) || d < kTargetSnapAbs) {
-      ev_[0].type = Type::Set;
-      intrinsic_ = static_cast<float>(tg);
-    }
-  }
 
   if (mod.silent) {
     if (allConst) {

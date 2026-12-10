@@ -1,113 +1,65 @@
-// Phase 2 engine check: opens the native engine, plays a quiet test tone and shows the output
-// diagnostics (load, callback size, xruns, latency). Replaced by the real app in phase 3.
+// Altrove: generative dream soundscapes. Opens the native engine, restores S from `tdn-v2` and
+// shows the current environment edge to edge (ARCHITECTURE §3, §9).
 
-import 'dart:async';
-
-import 'package:altrove_engine/altrove_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
-void main() => runApp(const EngineCheckApp());
+import 'engine_hub.dart';
+import 'l10n/app_localizations.dart';
+import 'scenes/escher_scene.dart';
+import 'scenes/garden_scene.dart';
+import 'scenes/lofi_scene.dart';
+import 'scenes/mandala_scene.dart';
+import 'scenes/paint_util.dart';
+import 'scenes/scene.dart';
+import 'scenes/sea_scene.dart';
+import 'scenes/solaris_scene.dart';
+import 'scenes/terminal_scene.dart';
+import 'ui/shell.dart';
+import 'ui/theme.dart';
 
-class EngineCheckApp extends StatelessWidget {
-  const EngineCheckApp({super.key});
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  final hub = await EngineHub.start();
+  runApp(AltroveApp(hub: hub));
+}
+
+class AltroveApp extends StatefulWidget {
+  const AltroveApp({super.key, required this.hub});
+  final EngineHub hub;
+
+  @override
+  State<AltroveApp> createState() => _AltroveAppState();
+}
+
+class _AltroveAppState extends State<AltroveApp> {
+  // One painter per environment, in envKeys order, sharing the seeded particles (L949, L1152).
+  late final List<Scene> _scenes = () {
+    final p = SceneParticles();
+    return <Scene>[TerminalScene(p), SeaScene(p), SolarisScene(p), MandalaScene(p), GardenScene(p), EscherScene(p), LofiScene(p)];
+  }();
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Altrove',
-        theme: ThemeData(colorSchemeSeed: const Color(0xFFFF6FA8), brightness: Brightness.dark, useMaterial3: true),
-        home: const EngineCheckPage(),
-      );
-}
-
-class EngineCheckPage extends StatefulWidget {
-  const EngineCheckPage({super.key});
-
-  @override
-  State<EngineCheckPage> createState() => _EngineCheckPageState();
-}
-
-class _EngineCheckPageState extends State<EngineCheckPage> {
-  AltroveEngine? _engine;
-  String? _error;
-  bool _playing = false;
-  bool _tone = false;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    try {
-      _engine = AltroveEngine.open();
-    } catch (e) {
-      _error = '$e';
-    }
-    _timer = Timer.periodic(const Duration(milliseconds: 500), (_) => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _togglePlay() {
-    final e = _engine;
-    if (e == null) return;
-    setState(() {
-      try {
-        _playing ? e.stop() : e.start();
-        _playing = !_playing;
-      } catch (err) {
-        _error = '$err';
-      }
-    });
-  }
-
-  void _toggleTone() {
-    _tone = !_tone;
-    _engine?.post(altCmdTestTone, a: _tone ? 1 : 0);
-    setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final e = _engine;
-    final s = e?.snapshot();
-    final d = e?.diagnostics();
-    final rows = <(String, String)>[
-      if (_error != null) ('Errore', _error!),
-      if (s != null) ...[
-        ('Frequenza', '${s.sampleRate.toStringAsFixed(0)} Hz'),
-        ('Uscita', s.running ? 'attiva' : 'ferma'),
-        ('Tempo audio', '${s.engineTime.toStringAsFixed(1)} s'),
-        ('Voci attive', '${s.activeVoices}'),
-      ],
-      if (d != null) ...[
-        ('Callback', '${d.callbacks} da ${d.callbackFrames} campioni'),
-        ('Modalità', ['normale', 'risparmio', 'bassa latenza'][d.performanceMode.clamp(0, 2)]),
-        ('Carico medio', '${(d.loadAvg * 100).toStringAsFixed(1)} %'),
-        ('Carico massimo', '${(d.loadMax * 100).toStringAsFixed(1)} %'),
-        ('Callback più lungo', '${d.maxCallbackMs.toStringAsFixed(2)} ms'),
-        ('Latenza', d.outputLatencyMs < 0 ? 'sconosciuta' : '${d.outputLatencyMs.toStringAsFixed(0)} ms'),
-        ('Xrun', '${d.xruns}'),
-        ('Campioni tagliati / non finiti', '${d.clampedSamples} / ${d.nonfiniteSamples}'),
-      ],
-    ];
-    return Scaffold(
-      appBar: AppBar(title: const Text('Altrove · verifica del motore')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(children: [
-            Expanded(child: FilledButton(onPressed: _togglePlay, child: Text(_playing ? 'Ferma uscita' : 'Avvia uscita'))),
-            const SizedBox(width: 12),
-            Expanded(child: OutlinedButton(onPressed: _toggleTone, child: Text(_tone ? 'Tono spento' : 'Tono di prova'))),
-          ]),
-          const SizedBox(height: 16),
-          for (final (k, v) in rows)
-            ListTile(dense: true, title: Text(k), trailing: Text(v, style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]))),
+        debugShowCheckedModeBanner: false,
+        onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+        theme: altroveTheme(AltColors.rose),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
         ],
-      ),
-    );
-  }
+        supportedLocales: AppLocalizations.supportedLocales,
+        // The system language when supported, Italian otherwise (ARCHITECTURE §11.2).
+        localeResolutionCallback: (locale, supported) {
+          for (final s in supported) {
+            if (s.languageCode == locale?.languageCode) return s;
+          }
+          return const Locale('it');
+        },
+        home: Shell(hub: widget.hub, scenes: _scenes),
+      );
 }

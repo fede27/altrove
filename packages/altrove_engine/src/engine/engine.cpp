@@ -1,5 +1,7 @@
 #include "engine.h"
 
+#include "engine/worker.h"
+
 #include <chrono>
 #include <cmath>
 
@@ -51,25 +53,20 @@ template <class T> void atomicMax(std::atomic<T>& a, T v) {
 
 }  // namespace
 
-Engine::Engine(double sampleRate) : ctx_(sampleRate) {
+Engine::Engine(double sampleRate, EngineOptions options) : ctx_(sampleRate), options_(options) {
   duckCoef_ = static_cast<float>(1 - std::exp(-1.0 / (0.3 / 5 * sampleRate)));  // ~0.3 s to settle
-  // Test tone: two quiet sines with a slow swell, used to check the output path on a device.
-  wa::Context& c = ctx_;
-  testTone_ = &c.gain(0);
-  auto& swell = c.gain(0.5f);
-  auto& lfo = c.osc(wa::OscType::Sine, 0.2f);
-  auto& depth = c.gain(0.4f);
-  lfo.connect(depth).connect(swell.gain);
-  for (float f : {220.0f, 330.0f}) {
-    auto& o = c.osc(wa::OscType::Sine, f);
-    o.connect(swell);
-    o.start(0);
+  uint32_t seed = options.diceSeed;
+  if (!seed) seed = static_cast<uint32_t>(monotonicNs() ^ (monotonicNs() >> 32)) | 1u;
+  world_ = std::make_unique<World>(ctx_, seed);
+  if (options.worker) {
+    jobs_ = std::make_unique<WorkerJobs>(sampleRate, seed ^ 0x5EED1234u);
+    world_->setJobs(jobs_.get());
   }
-  lfo.start(0);
-  swell.connect(*testTone_).connect(c.destination());
+  world_->setEvents(this);
   AltSnapshot s{};
   s.sample_rate = sampleRate;
   snapshot_.write(s);
+  state_.write(world_->state());
 }
 
 Engine::~Engine() = default;
@@ -79,33 +76,28 @@ int64_t Engine::tickFrame(int64_t k, double sampleRate) {
   return static_cast<int64_t>(f) * wa::kQ;
 }
 
+void Engine::loadState(const std::string& json, const uint32_t seedHashes[ref::kEnvCount]) {
+  State s = State::defaults();
+  s.merge(json);
+  world_->load(s, seedHashes);
+  publish();
+}
+
 void Engine::apply(const AltCommand& c) {
   switch (c.type) {
-    case ALT_CMD_TEST_TONE:
-      testTone_->gain.setTargetAtTime(c.a ? 0.06f : 0.0f, ctx_.currentTime(), 0.3);
-      break;
     case ALT_CMD_DUCK:
-      duckTarget_ = c.value;
+      duckTarget_ = static_cast<float>(c.value);
+      break;
+    case ALT_CMD_TEST_TONE:
+    case ALT_CMD_MASTER:
       break;
     default:
+      world_->command(c);
       break;
   }
 }
 
-void Engine::tick() {
-  // Phase 3: World::tick(0.1) — the port of tick()/loTick() — runs here.
-}
-
-void Engine::renderQuantum() {
-  AltCommand c;
-  while (commands_.pop(c)) apply(c);
-  while (tickFrame(nextTick_, ctx_.sampleRate()) <= ctx_.currentFrame()) {
-    tick();
-    ++nextTick_;
-  }
-  ctx_.render(qL_, qR_);
-  qPos_ = 0;
-
+void Engine::publish() {
   const auto& st = ctx_.stats();
   AltSnapshot s{};
   s.engine_time = ctx_.currentTime();
@@ -115,10 +107,36 @@ void Engine::renderQuantum() {
   s.running = running_.load(std::memory_order_relaxed);
   s.active_voices = st.activeVoices;
   s.active_nodes = st.activeNodes;
+  world_->fillSnapshot(s);
+  s.world_audio_time = static_cast<double>(tickFrame(world_->tickIndex(), ctx_.sampleRate())) / ctx_.sampleRate();
   snapshot_.write(s);
+  if (world_->stateVersion() != publishedVersion_) {
+    publishedVersion_ = world_->stateVersion();
+    state_.write(world_->state());
+  }
   stolen_.store(st.stolenVoices, std::memory_order_relaxed);
   dropped_.store(st.droppedNodes, std::memory_order_relaxed);
   leaked_.store(st.leakedVoices, std::memory_order_relaxed);
+}
+
+void Engine::renderQuantum() {
+  AltCommand c;
+  while (commands_.pop(c)) apply(c);
+  if (world_->loaded()) {
+    while (tickFrame(nextTick_, ctx_.sampleRate()) <= ctx_.currentFrame()) {
+      world_->tick();
+      ++nextTick_;
+    }
+  }
+  if (options_.controlOnly) {
+    ctx_.skip();
+    std::fill(qL_, qL_ + wa::kQ, 0.0f);
+    std::fill(qR_, qR_ + wa::kQ, 0.0f);
+  } else {
+    ctx_.render(qL_, qR_);
+  }
+  qPos_ = 0;
+  publish();
 }
 
 void Engine::render(float* out, int frames) {
@@ -144,17 +162,22 @@ void Engine::render(float* out, int frames) {
     done += n;
   }
   const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-  const double budgetMs = 1000.0 * frames / ctx_.sampleRate();
-  const double load = ms / budgetMs;
   callbacks_.fetch_add(1, std::memory_order_relaxed);
   frames_.fetch_add(frames, std::memory_order_relaxed);
   if (clamped) clamped_.fetch_add(clamped, std::memory_order_relaxed);
   if (nonfinite) nonfinite_.fetch_add(nonfinite, std::memory_order_relaxed);
   callbackFrames_.store(frames, std::memory_order_relaxed);
   atomicMax(maxCallbackMs_, ms);
-  atomicMax(loadMax_, load);
-  const double avg = loadAvg_.load(std::memory_order_relaxed);
-  loadAvg_.store(avg + (load - avg) * 0.01, std::memory_order_relaxed);
+  windowRenderMs_ += ms;
+  windowFrames_ += frames;
+  if (windowFrames_ >= static_cast<int64_t>(ctx_.sampleRate() / 10)) {
+    const double load = windowRenderMs_ / (1000.0 * windowFrames_ / ctx_.sampleRate());
+    atomicMax(loadMax_, load);
+    const double avg = loadAvg_.load(std::memory_order_relaxed);
+    loadAvg_.store(avg == 0 ? load : avg + (load - avg) * 0.05, std::memory_order_relaxed);
+    windowRenderMs_ = 0;
+    windowFrames_ = 0;
+  }
 }
 
 void Engine::diagnostics(AltDiagnostics& d) const {

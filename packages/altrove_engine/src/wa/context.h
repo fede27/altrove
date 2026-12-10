@@ -77,11 +77,15 @@ class Context {
 
   // Renders one quantum (kQ frames) of stereo output and advances the clock.
   void render(float* left, float* right);
+  // Advances the clock by one quantum without processing (control-only tests); voices still expire.
+  void skip();
 
   const PeriodicWave& wave(OscType t) const { return *waves_[static_cast<int>(t)]; }
   float* scratch(int i) { return scratch_[i]; }
   const GraphStats& stats() const { return stats_; }
   void setVoiceTail(double seconds) { voiceTail_ = static_cast<int64_t>(seconds * sr_); }
+  // Silent-subgraph culling (on by default): skip nodes whose output reaches only zero gains.
+  void setCulling(bool on) { cull_ = on; }
 
   // Called by nodes.
   void noteEdge(Node* from, Node* to, AudioParam* p);
@@ -105,6 +109,9 @@ class Context {
   void initParams(StereoPannerNode& n);
   void initParams(BufferSourceNode& n);
   void push(Node& n, const Bus& out);
+  void declare(Node& n);
+  void markNeeded();
+  void reap();
 
   double sr_;
   double time_ = 0;
@@ -119,6 +126,7 @@ class Context {
   std::vector<Node*> staticOrder_;
   std::vector<Node*> postNodes_;
   bool staticDirty_ = true;
+  bool cull_ = true;
   DestinationNode* destination_ = nullptr;
 
   Pool<GainNode> gains_;

@@ -144,6 +144,15 @@ zone di esclusione dei gesti e il wake lock parziale · manifest con FGS mediaPl
 
 **Ottimizzazione prevista, solo se la profilazione la richiede.** I sottografi statici di ogni ambiente stanno dietro il loro gate (`envT`, `envM`, `envS`, `envD`, `envE`, `envG`, `envL`). Quando un gate ha target 0 ed è sotto 1e-5, il suo sottografo esclusivo può essere saltato; la fase degli LFO viene ricalcolata analiticamente al risveglio. La rientrata passa sempre dalla rampa del gate (τ 1,4 s), quindi non si sente. Va verificato con un confronto A/B offline.
 
+**Canali (emerso nella fase 4).** In Chromium il numero di canali di un ingresso è il massimo fra le connessioni *attive*, anche silenziose. Le regole:
+- una sorgente stereo conta 2 canali anche prima di partire;
+- una sorgente finita disattiva le sue uscite dal quanto successivo;
+- un nodo senza coda con un solo ingresso disattivato si disattiva a sua volta;
+- i biquad si reinizializzano quando il conteggio cambia;
+- il panner sceglie la legge mono o stereo da quel conteggio.
+
+Esempio: il clic di rumore della `kotoNote`. Senza queste regole il panning dei parziali dopo il clic era sbagliato, con 22 dB di SNR contro 131. Lo stesso valeva per gli hi-hat del lo-fi, che salgono da 55 a 93 dB.
+
 ### 4.3 Il banco strumenti lo-fi
 
 - Port esatto di `rRhodes` (5 modi con frequenza 6,27 e 17,55, pickup asimmetrico `tanh` razionale, tonfo del martelletto), `rPluck` (Karplus-Strong a ritardo frazionario, eccitazione con posizione del pizzico), `rBass`, `rGuitar`, `rKick`, `rSnare`, `rRim`, `rBrush`, `rHat`. Stesse frequenze di campionamento del JS (32 kHz, il basso a 16 kHz) e stessa griglia di note: basso 28-55 a passi di 3, Rhodes 45-84 a passi di 3 in due strati (vel .38 e .85), chitarra 52-88 a passi di 3, tre hi-hat diversi.
@@ -401,7 +410,7 @@ Material 3, sfondo semitrasparente con sfocatura (`BackdropFilter`; mentre è ap
 - Barlow 400/500 e Barlow Condensed 300/500 come asset (licenza OFL, file inclusi nel repository).
 - Aree di tocco di almeno 48 dp; layout verificato a 360 dp di larghezza.
 - Orientamento verticale; orizzontale permesso solo su schermi ≥ 600 dp.
-- **Icona**: astratta e originale, cioè un punto di luce con due orbite inclinate che un orizzonte taglia a metà ("altrove", un luogo oltre la linea). È un adaptive icon vettoriale con variante monocroma per le icone a tema di Android 13+.
+- **Icona "Soglia"** (scelta l'8 dicembre 2026 fra tre proposte): un varco ad arco in una parete scura; oltre, un cielo di notte con la luna e colline lontane; sul pavimento, una luce calda. È un adaptive icon vettoriale (`res/drawable/ic_launcher_{background,foreground,monochrome}.xml`) con variante monocroma per le icone a tema di Android 13+, e lo stesso disegno serve allo splash (`splash_soglia.xml`).
 - **Splash**: API SplashScreen di Android 12+, sfondo `#0d0a14`.
 
 ---
@@ -503,6 +512,11 @@ L'obiettivo è **≤ 15% di CPU con schermo spento** su un telefono di fascia me
 
 Il rischio principale è il thread audio che gira sui core piccoli (A55) in modalità risparmio: è di circa 3 volte più lento. Si misura nella fase 2, prima di portare gli ambienti.
 
+**Misure della fase 2 sul telefono di riferimento** (motorola edge 60, Dimensity 7300: 4×A78 a 2,5 GHz e 4×A55 a 2,0 GHz, Android 17):
+- Uscita Oboe in modalità risparmio: callback da circa 2060 campioni (43 ms), latenza d'uscita 192 ms, 0 xrun.
+- Benchmark sintetico pesante (`altrove_bench`, più gravoso di un ambiente reale): 23,9% di un core grande, ma **82% di un core piccolo**.
+- Conseguenza: nella fase 3, prima di portare gli ambienti pesanti, misurare il grafo vero e, se serve, applicare il salto dei sottografi silenti e le versioni vettoriali NEON dei kernel più costosi (biquad, oscillatori, FFT).
+
 ---
 
 ## 14. Struttura del repository
@@ -555,7 +569,13 @@ Dipendenze Dart: `ffi`, `ffigen` (dev), `audio_service`, `audio_session`, `share
 | 1 | Questo documento | Approvazione |
 | 2 | Banco di prova Node e golden; scheletro del plugin FFI; `rng`/`hash` in Dart e C++; mattoni Web Audio; uscita Oboe e offline; diagnostiche | Test dei mattoni verdi, golden di hash e rng verdi, prima misura di CPU sul dispositivo. **Stato (8 dicembre 2026):** fatto tutto, tranne la misura sul dispositivo, perché non c'è un telefono collegato. Sull'host il benchmark sintetico pesante usa l'11,7% di un core |
 | 3 | **Terminal** completo: grafo statico, voci, `tick`, carte, sessione e arco, nastro; scena; shell mobile (mini-barra, sheet, swipe con un solo ambiente reale, scomparsa automatica, edge-to-edge) | APK di debug da provare; traccia Terminal identica; render entro le tolleranze. **Mi fermo per mostrartelo** |
-| 4 | **Lo-fi** completo (banco e cache, forma, discesa, esecutori), poi mare, solaris, mandala, giardino, escher | Tracce identiche, invarianti, test dei 7 dB, scene |
+| 4 | **Lo-fi** completo (banco e cache, forma, discesa, esecutori), poi mare, solaris, mandala, giardino, escher | Tracce identiche, invarianti, test dei 7 dB, scene **Stato (8 dicembre 2026):** fatto, tranne la cache su disco del banco.
+  - Tracce identiche al riferimento in 26 scenari: circa 250.000 chiamate, di cui 10 lo-fi da 500 battute per 5 profondità e 2 semi, più una discesa.
+  - Banco identico al bit (58 buffer). Invarianti lo-fi verdi.
+  - Render contro Chrome: SNR tra 61,8 e 93 dB per tutti gli ambienti.
+  - Scrivania−Marea a regime: 7,5 e 8,1 dB di picco (6,5 e 6,8 dB di RMS), identico a Chrome.
+  - Correzione emersa nel confronto: i conteggi dei canali seguono le connessioni attive, come in Chromium (§4.2).
+  - Sul telefono, lo-fi a schermo spento usa circa il 28% di un core. |
 | 5 | `audio_service`, notifica, focus, wake lock, persistenza completa, modalità notte, parallasse | Test di 60 min sul dispositivo superato |
 | 6 | Rifinitura dell'interfaccia, inglese, icona e splash, build di release | APK e AAB firmati con chiave di debug, ABI arm64-v8a, armeabi-v7a, x86_64 |
 

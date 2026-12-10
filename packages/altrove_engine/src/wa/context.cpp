@@ -119,6 +119,9 @@ template <class T> T* Context::takeFrom(Pool<T>& p) {
 
 void Context::adopt(Node& n) {
   n.nOuts = 0;
+  n.nIn = 0;
+  n.declIn = n.declInSnap = 0;
+  n.declOut = 1;
   n.in.clear();
   n.ctx = this;
   if (open_) {
@@ -302,15 +305,40 @@ void Context::sortStatic() {
     for (size_t i = 0; i < n; ++i) if (nodes[i] == x) return static_cast<int>(i);
     return -1;
   };
+  // Every edge, to find which audio inputs of a delay close a cycle (the delay reaches their source).
+  std::vector<std::vector<int>> all(n);
+  for (size_t i = 0; i < n; ++i)
+    for (int e = 0; e < nodes[i]->nOuts; ++e) {
+      Node* t = paramOwner(nodes[i]->outs[e]);
+      const int j = t ? indexOf(t) : -1;
+      if (j >= 0) all[i].push_back(j);
+    }
+  auto reaches = [&](int from, int to) {
+    std::vector<char> seen(n, 0);
+    std::vector<int> stack{from};
+    seen[from] = 1;
+    while (!stack.empty()) {
+      const int x = stack.back();
+      stack.pop_back();
+      if (x == to) return true;
+      for (int y : all[x]) if (!seen[y]) { seen[y] = 1; stack.push_back(y); }
+    }
+    return false;
+  };
+  // Back edges (into a delay, from a node the delay reaches) are not dependencies and are "late":
+  // Chromium pulls the graph from the destination and a node reached twice in one quantum returns
+  // its previous output, so feedback through a delay arrives one quantum later. Inputs of a delay
+  // that is not in a cycle (the tape delay) are ordinary dependencies.
   std::vector<std::vector<int>> adj(n);
   for (size_t i = 0; i < n; ++i) {
     for (int e = 0; e < nodes[i]->nOuts; ++e) {
-      const Node::Edge& ed = nodes[i]->outs[e];
+      Node::Edge& ed = nodes[i]->outs[e];
+      ed.late = false;
       Node* t = paramOwner(ed);
       if (!t) continue;
-      if (ed.node && t->breaksCycles()) continue;  // audio input of a delay: not a dependency
       const int j = indexOf(t);
       if (j < 0) continue;
+      if (ed.node && t->breaksCycles() && reaches(j, static_cast<int>(i))) { ed.late = true; continue; }
       adj[i].push_back(j);
       ++indeg[j];
     }
@@ -329,16 +357,6 @@ void Context::sortStatic() {
   }
   postNodes_.clear();
   for (Node* x : staticOrder_) if (x->breaksCycles()) postNodes_.push_back(x);
-  // Audio edges into a delay from a node processed after it close a cycle: mark them late.
-  for (size_t i = 0; i < staticOrder_.size(); ++i) {
-    Node* u = staticOrder_[i];
-    for (int e = 0; e < u->nOuts; ++e) {
-      Node::Edge& ed = u->outs[e];
-      ed.late = false;
-      if (!ed.node || !ed.node->breaksCycles()) continue;
-      for (size_t j = 0; j < i; ++j) if (staticOrder_[j] == ed.node) { ed.late = true; break; }
-    }
-  }
   staticDirty_ = false;
 }
 
@@ -368,6 +386,37 @@ void Context::sortVoice(Voice& v) {
 }
 
 // --- rendering ----------------------------------------------------------------------------
+// The node's channel count for this quantum (see Node::declIn), then passed down its edges.
+void Context::declare(Node& n) {
+  int d;
+  switch (n.kind) {
+    case Node::Kind::BufferSource: {
+      const auto& s = static_cast<const BufferSourceNode&>(n);
+      d = s.ended(frame_) ? 0 : (s.buffer ? s.buffer->channels : 1);
+      break;
+    }
+    case Node::Kind::Oscillator: d = frame_ >= static_cast<const ScheduledSource&>(n).stopFrame ? 0 : 1; break;
+    // Nodes with a tail (filters, delays, the convolver, the compressor) stay enabled.
+    case Node::Kind::Biquad:
+    case Node::Kind::Delay:
+    case Node::Kind::Compressor: d = std::max(1, n.declIn); break;
+    case Node::Kind::Convolver: d = 2; break;
+    default:
+      // DisableOutputsIfNecessary: a node without a tail whose only connection has been disabled
+      // is disabled too; with more connections it stays enabled and falls back to one channel.
+      if (!n.declIn && n.nIn == 1) d = 0;
+      else d = n.kind == Node::Kind::Panner ? 2 : std::max(1, n.declIn);
+  }
+  n.declInSnap = n.declIn;
+  n.declIn = 0;
+  n.declOut = d;
+  if (!d) return;
+  for (int e = 0; e < n.nOuts; ++e) {
+    const Node::Edge& ed = n.outs[e];
+    if (ed.node && !ed.late) ed.node->declIn = std::max(ed.node->declIn, d);
+  }
+}
+
 void Context::push(Node& n, const Bus& out) {
   if (out.silent) return;
   for (int e = 0; e < n.nOuts; ++e) {
@@ -378,12 +427,45 @@ void Context::push(Node& n, const Bus& out) {
   }
 }
 
+// Demand pass (silent-subgraph culling): from the destination backwards, a node is needed when
+// one of its outputs reaches a needed node through an edge that is not blocked by a gain stuck at
+// exactly zero. Delays are always needed (their feedback edges point backwards in the order).
+void Context::markNeeded() {
+  destination_->needed = true;
+  for (size_t i = staticOrder_.size(); i-- > 0;) {
+    Node* u = staticOrder_[i];
+    if (!cull_ || u->breaksCycles() || u->kind == Node::Kind::Compressor) { u->needed = true; continue; }
+    bool need = false;
+    for (int e = 0; e < u->nOuts && !need; ++e) {
+      const Node::Edge& ed = u->outs[e];
+      Node* t = ed.node ? ed.node : static_cast<Node*>(ed.param->owner);
+      if (!t || !t->needed) continue;
+      if (ed.node && t->blocksInput(frame_)) continue;
+      need = true;
+    }
+    u->needed = need;
+  }
+}
+
 void Context::render(float* left, float* right) {
   if (staticDirty_) sortStatic();
+  markNeeded();
   int nodes = 0;
   for (Voice* v : active_) {
+    // A voice is needed when one of its nodes feeds a needed static node.
+    bool need = !cull_;
+    for (int i = 0; i < v->n && !need; ++i) {
+      const Node* n = v->nodes[i];
+      for (int e = 0; e < n->nOuts && !need; ++e) {
+        const Node::Edge& ed = n->outs[e];
+        const Node* t = ed.node ? ed.node : static_cast<Node*>(ed.param->owner);
+        if (t && !t->owner && t->needed && !(ed.node && const_cast<Node*>(t)->blocksInput(frame_))) need = true;
+      }
+    }
     for (int i = 0; i < v->n; ++i) {
       Node* n = v->nodes[v->order[i]];
+      declare(*n);
+      if (!need) { n->skip(*this); continue; }
       PROF_BEGIN(n)
       n->process(*this, out_);
       PROF_END(n)
@@ -392,6 +474,8 @@ void Context::render(float* left, float* right) {
     nodes += v->n;
   }
   for (Node* n : staticOrder_) {
+    declare(*n);
+    if (!n->needed) { n->skip(*this); continue; }
     PROF_BEGIN(n)
     n->process(*this, out_);
     PROF_END(n)
@@ -411,7 +495,18 @@ void Context::render(float* left, float* right) {
 
   frame_ += kQ;
   time_ = static_cast<double>(frame_) / sr_;
+  reap();
+  stats_.activeNodes = nodes + static_cast<int>(staticOrder_.size());
+}
 
+void Context::skip() {
+  if (staticDirty_) sortStatic();
+  frame_ += kQ;
+  time_ = static_cast<double>(frame_) / sr_;
+  reap();
+}
+
+void Context::reap() {
   size_t w = 0;
   for (size_t r = 0; r < active_.size(); ++r) {
     Voice* v = active_[r];
@@ -420,7 +515,6 @@ void Context::render(float* left, float* right) {
   }
   active_.resize(w);
   stats_.activeVoices = static_cast<int>(active_.size());
-  stats_.activeNodes = nodes + static_cast<int>(staticOrder_.size());
 }
 
 }  // namespace alt::wa

@@ -2,7 +2,7 @@
 // The stream is reopened automatically after a disconnect (headphones, Bluetooth).
 #include "output.h"
 
-#if defined(__ANDROID__)
+#if defined(ALTROVE_WITH_OBOE)
 
 #include <oboe/Oboe.h>
 
@@ -24,7 +24,10 @@ class OboeOutput final : public AudioOutput, public oboe::AudioStreamDataCallbac
     return openLocked();
   }
 
-  void attach(Engine* engine) override { engine_.store(engine); }
+  void attach(Engine* engine) override {
+    engine_.store(engine);
+    if (engine) engine->setPerformanceMode(perfMode_);
+  }
 
   bool start() override {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -100,10 +103,9 @@ class OboeOutput final : public AudioOutput, public oboe::AudioStreamDataCallbac
     stream_ = s;
     lastXruns_ = 0;
     if (rate_ <= 0) rate_ = s->getSampleRate();
-    if (Engine* e = engine_.load()) {
-      e->setPerformanceMode(s->getPerformanceMode() == oboe::PerformanceMode::PowerSaving ? 1
-                            : s->getPerformanceMode() == oboe::PerformanceMode::LowLatency ? 2 : 0);
-    }
+    perfMode_ = s->getPerformanceMode() == oboe::PerformanceMode::PowerSaving ? 1
+                : s->getPerformanceMode() == oboe::PerformanceMode::LowLatency ? 2 : 0;
+    if (Engine* e = engine_.load()) e->setPerformanceMode(perfMode_);
     return rate_;
   }
 
@@ -114,6 +116,7 @@ class OboeOutput final : public AudioOutput, public oboe::AudioStreamDataCallbac
   double rate_ = 0;
   bool wantRunning_ = false;
   int32_t lastXruns_ = 0;
+  int perfMode_ = 0;
 };
 
 }  // namespace

@@ -41,6 +41,39 @@
   },
   "set_target_chain": {
    "frames": 48000
+  },
+  "hiss_rate1_fractional_offset": {
+   "frames": 14400
+  },
+  "tape_wow_and_flutter": {
+   "frames": 28800
+  },
+  "raindrop_fractional_start": {
+   "frames": 14400
+  },
+  "note_fractional_start": {
+   "frames": 19200
+  },
+  "playterm_full_voice": {
+   "frames": 288000
+  },
+  "convolver_long_impulse": {
+   "frames": 576000
+  },
+  "bell_fm_fractional": {
+   "frames": 264000
+  },
+  "playterm_full_voice_late": {
+   "frames": 1488000
+  },
+  "drone_detune_target": {
+   "frames": 1248000
+  },
+  "koto_partials": {
+   "frames": 14400
+  },
+  "koto_note": {
+   "frames": 14400
   }
  }
 }

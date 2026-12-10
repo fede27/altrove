@@ -144,7 +144,7 @@ TEST(static_graph_long_render_is_finite) {
   auto& sh = c.waveShaper();
   auto curve = std::make_shared<std::vector<float>>(1024);
   for (int i = 0; i < 1024; ++i) { const double x = i / 1023.0 * 2 - 1; (*curve)[i] = static_cast<float>(std::tanh(2 * x) / 2); }
-  sh.setCurve(curve);
+  sh.setCurve(*curve);
   auto& comp = c.compressor();
   comp.threshold.setValue(-20); comp.ratio.setValue(3); comp.attack.setValue(.05f); comp.release.setValue(.8f);
   s.connect(bp).connect(tape).connect(sh).connect(comp).connect(c.destination());

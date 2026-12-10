@@ -1,6 +1,7 @@
 // C API implementation: a process-wide engine instance driven from Dart.
 #include <memory>
 #include <mutex>
+#include <cstring>
 #include <string>
 
 #include "altrove_engine.h"
@@ -19,7 +20,7 @@ extern "C" {
 
 int32_t alt_create(double preferred_sample_rate, const char* cache_dir) {
   std::lock_guard<std::mutex> lock(gMutex);
-  if (gEngine) return ALT_ERR_STATE;
+  if (gEngine) return ALT_ATTACHED;
   gCacheDir = cache_dir ? cache_dir : "";
   double rate = preferred_sample_rate > 0 ? preferred_sample_rate : 48000;
   gOutput = alt::makePlatformOutput();
@@ -40,9 +41,38 @@ void alt_destroy(void) {
   gStarted = false;
 }
 
+int32_t alt_load_state(const char* json_utf8, const uint32_t* seed_hashes) {
+  std::lock_guard<std::mutex> lock(gMutex);
+  if (!gEngine || gStarted || !seed_hashes) return ALT_ERR_STATE;
+  gEngine->loadState(json_utf8 ? json_utf8 : "", seed_hashes);
+  return ALT_OK;
+}
+
+int32_t alt_state_json(char* out, int32_t cap) {
+  alt::Engine* e = gEngine.get();
+  if (!e) return ALT_ERR_STATE;
+  const std::string j = e->stateJson();
+  const int32_t n = static_cast<int32_t>(j.size());
+  if (!out || cap <= n) return -(n + 1);
+  std::memcpy(out, j.data(), j.size());
+  out[n] = 0;
+  return n;
+}
+
+int32_t alt_events(AltEvent* out, int32_t cap, uint64_t* cursor) {
+  alt::Engine* e = gEngine.get();
+  if (!e || !out || !cursor) return 0;
+  return e->readEvents(out, cap, cursor);
+}
+
 int32_t alt_start(void) {
   std::lock_guard<std::mutex> lock(gMutex);
   if (!gEngine) return ALT_ERR_STATE;
+  if (gStarted) return ALT_OK;
+  if (!gEngine->loaded()) {  // no state given: the reference's defaults
+    uint32_t h[alt::ref::kEnvCount] = {};
+    gEngine->loadState("", h);
+  }
   if (!gOutput) return ALT_ERR_OUTPUT;
   if (!gOutput->start()) return ALT_ERR_OUTPUT;
   gStarted = true;
@@ -81,6 +111,16 @@ void alt_diagnostics(AltDiagnostics* out) {
   if (!gEngine) return;
   gEngine->diagnostics(*out);
   if (gOutput) out->output_latency_ms = gOutput->latencyMs();
+}
+
+int32_t alt_sizeof(int32_t which) {
+  switch (which) {
+    case 0: return static_cast<int32_t>(sizeof(AltCommand));
+    case 1: return static_cast<int32_t>(sizeof(AltEvent));
+    case 2: return static_cast<int32_t>(sizeof(AltSnapshot));
+    case 3: return static_cast<int32_t>(sizeof(AltDiagnostics));
+    default: return -1;
+  }
 }
 
 int32_t alt_render_offline(float* interleaved_stereo, int32_t frames) {

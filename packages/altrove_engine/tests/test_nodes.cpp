@@ -172,7 +172,7 @@ TEST(waveshaper_curve_and_bitcrusher) {
   auto curve = std::make_shared<std::vector<float>>(65536);
   const double st = 512;
   for (int i = 0; i < 65536; ++i) (*curve)[i] = static_cast<float>(std::round((i / 65535.0 * 2 - 1) * st) / st);
-  ws.setCurve(curve);
+  ws.setCurve(*curve);
   s.connect(ws).connect(c.destination());
   s.start(0);
   auto out = render(c, 8);

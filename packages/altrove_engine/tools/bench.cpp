@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
   auto& shaper = c.waveShaper();
   auto curve = std::make_shared<std::vector<float>>(1024);
   for (int i = 0; i < 1024; ++i) { const double x = i / 1023.0 * 2 - 1; (*curve)[i] = static_cast<float>(std::tanh(1.2 * x) / 1.2); }
-  shaper.setCurve(curve);
+  shaper.setCurve(*curve);
   auto& tapeLp = c.biquad(BiquadType::Lowpass, 15000, .4f);
   auto& fog = c.biquad(BiquadType::Lowpass, 9000, .5f);
   auto& master = c.gain(.6f);

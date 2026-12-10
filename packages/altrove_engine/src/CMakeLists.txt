@@ -17,12 +17,20 @@ set(ALTROVE_CORE_SOURCES
   wa/convolver_engine.cpp
   wa/nodes.cpp
   wa/context.cpp
+  world/state.cpp
+  world/world.cpp
+  world/world_envs.cpp
+  world/world_lofi.cpp
+  world/lofi_bank.cpp
   engine/engine.cpp
+  engine/worker.cpp
   io/oboe_output.cpp
 )
 list(TRANSFORM ALTROVE_CORE_SOURCES PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
 
 add_library(altrove_core STATIC ${ALTROVE_CORE_SOURCES})
+find_package(Threads REQUIRED)
+target_link_libraries(altrove_core PUBLIC Threads::Threads)
 target_include_directories(altrove_core PUBLIC "${CMAKE_CURRENT_LIST_DIR}")
 set_target_properties(altrove_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if (MSVC)
@@ -32,9 +40,10 @@ else()
   target_compile_options(altrove_core PRIVATE -Wall -Wextra -O2 -fno-fast-math)
 endif()
 
-if (ANDROID)
+if (ANDROID AND NOT ALTROVE_HOST)
   find_package(oboe REQUIRED CONFIG)
   target_link_libraries(altrove_core PUBLIC oboe::oboe log)
+  target_compile_definitions(altrove_core PUBLIC ALTROVE_WITH_OBOE)
 endif()
 
 if (NOT ALTROVE_HOST)
